@@ -1,0 +1,119 @@
+"use client";
+
+import { countries } from "@/lib/jobs/countries";
+import { setSearchCountryAction } from "@/app/actions";
+import { SubmitButton } from "./submit-button";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Check, FileText, FolderOpen, BriefcaseBusiness, GraduationCap, ScanText, Save } from "lucide-react";
+
+const steps = [
+  { id: "upload", label: "Uploading your resume", icon: FileText },
+  { id: "extract", label: "Extracting resume text", icon: ScanText },
+  { id: "analyze", label: "Building your profile", icon: BriefcaseBusiness },
+  { id: "save", label: "Saving your profile", icon: Save },
+];
+const topics = [
+  { label: "Extracting contact details", icon: ScanText },
+  { label: "Analyzing work experience", icon: BriefcaseBusiness },
+  { label: "Checking projects and skills", icon: FolderOpen },
+  { label: "Reading education and qualifications", icon: GraduationCap },
+];
+type Progress = { stage: string; detail: string };
+
+function ImportProgress({ stage, detail }: Progress) {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (stage !== "analyze") return;
+    const timer = setInterval(() => setTick(n => n + 1), 3200);
+    return () => clearInterval(timer);
+  }, [stage]);
+  const active = steps.findIndex(s => s.id === stage);
+  // The parser reads these sections together. Only server events advance the step indicator.
+  const { label, icon: Icon } = stage === "analyze" ? topics[tick % topics.length] : steps[active];
+  return (
+    <section className="rounded-xl border border-line bg-surface-2/60 p-4">
+      <div className="flex items-center gap-3">
+        <span className="rounded-lg bg-go-soft p-2 text-go"><Icon size={21} /></span>
+        <div>
+          <div className="text-xs text-muted">Step {active + 1} of {steps.length} · {stage === "analyze" ? "Profile analysis" : "Resume import"}</div>
+          <div className="mt-1 text-sm font-semibold" role="status">{label}…</div>
+        </div>
+      </div>
+      <div className="my-4 flex gap-1.5" aria-hidden>
+        {steps.map((step, i) => <span key={step.id} className={`h-1.5 flex-1 rounded-full ${i < active ? "bg-go" : i === active ? "bg-accent motion-safe:animate-pulse" : "bg-line-strong"}`} />)}
+      </div>
+      {detail ? <p className="flex items-center gap-2 text-sm text-go"><Check size={15} />{detail}</p> :
+        <p className="text-xs leading-5 text-muted">{tick >= 5 ? "Still analyzing your resume. Larger files can take a minute. Keep this page open." : "Keep this page open. Your best matches will appear here."}</p>}
+    </section>
+  );
+}
+
+export function ResumeImport({ children, className, onBusy }: { children: ReactNode; className: string; onBusy?: (busy: boolean) => void }) {
+  const [progress, setProgress] = useState<Progress>();
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (progress) return;
+    const data = new FormData(event.currentTarget);
+    const files = data.getAll("resume").filter((f): f is File => f instanceof File && f.size > 0);
+    if (!files.length || files.length > 4) return setError("Choose one to four nonempty files.");
+    const tooLarge = "Choose files totaling 5 MB or less.";
+    if (files.reduce((sum, f) => sum + f.size, 0) > 5 * 1024 * 1024) return setError(tooLarge);
+    setError("");
+    onBusy?.(true);
+    setProgress({ stage: "upload", detail: "" });
+    try {
+      const response = await fetch("/api/profile/import", { method: "POST", body: data, headers: { "x-resume-import": "1" } });
+      if (response.redirected || response.status === 401) throw new Error("Your session expired. Sign in again to upload.");
+      if (response.status === 413) throw new Error("The upload exceeds the server limit. Try a smaller PDF or plain text.");
+      if (!response.ok || !response.body) throw new Error("Upload failed. Please try again.");
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const lines = (pending + value).split("\n");
+        pending = lines.pop()!;
+        for (const line of lines) {
+          const next: Progress = JSON.parse(line);
+          if (next.stage === "error") throw new Error(next.detail);
+          if (next.stage === "saved") {
+            setProgress(next);
+            return;
+          }
+          if (steps.some(step => step.id === next.stage)) setProgress(next);
+        }
+      }
+      throw new Error("The connection ended early. Check your profile before retrying.");
+    } catch (e) {
+      setError(e instanceof Error && e.constructor === Error ? e.message : "Connection interrupted. Check your profile before retrying.");
+      setProgress(undefined);
+      onBusy?.(false);
+    }
+  }
+  if (progress?.stage === "saved") return (
+    <form action={setSearchCountryAction} className="mt-5 grid gap-3">
+      <input type="hidden" name="from" value="resume" />
+      <div className="rounded-lg bg-go-soft px-4 py-3 text-sm text-go" role="status">
+        <div className="flex items-center gap-2 font-semibold"><Check size={16} /> Profile saved</div>
+        <p className="mt-1">{progress.detail}</p>
+      </div>
+      <label className="text-sm font-medium">Where do you want to work?
+        <select required name="country" defaultValue="" className="field mt-2 h-11 w-full">
+          <option disabled value="">Select a country</option>
+          {countries.map(country => <option key={country} value={country}>{country}</option>)}
+        </select>
+      </label>
+      <p className="text-xs leading-5 text-muted">We’ll look for jobs in this country and worldwide remote roles. Your work authorization answers stay unchanged.</p>
+      <SubmitButton pending="Finding your best matches…">Show my top matches</SubmitButton>
+      <a href="/profile" className="btn-quiet">Review profile instead</a>
+    </form>
+  );
+  return (
+    <form className={className} onSubmit={submit} method="post" encType="multipart/form-data">
+      <fieldset disabled={!!progress} className={progress ? "hidden" : "contents"}>{children}</fieldset>
+      {progress && <ImportProgress {...progress} />}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+    </form>
+  );
+}

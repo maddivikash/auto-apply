@@ -36,13 +36,13 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   if (sp.field !== undefined && sp.field !== (settings?.jobField ?? "")) await saveSettings(uid, { ...Settings.parse(settings ?? {}), jobField: field ?? "" });
   // Title words start empty: the person types what they want. The field and location already narrow the list.
   const q = sp.q ?? "";
-  const rawCountry = known.workAuthorizedCountries.split(",")[0].trim();
+  const rawCountry = known.searchCountry || known.workAuthorizedCountries.split(",")[0].trim();
   const country = rawCountry ? rawCountry.charAt(0).toUpperCase() + rawCountry.slice(1) : "";
   const needsCountry = !country && !sp.location;
-  const location = sp.location ?? (country ? `${country}, Remote` : "");
+  const defaultLocation = known.searchCountry || (country ? `${country}, Remote` : "");
+  const location = sp.location ?? defaultLocation;
   // Anything different from what a fresh visit shows: no words, the home country plus Remote, all fields and boards, 30 days, best match.
   const defaultQ = "";
-  const defaultLocation = country ? `${country}, Remote` : "";
   const filtered = !!field || q !== defaultQ || location !== defaultLocation || (sp.posted ?? "30") !== "30" || sp.sort === "newest" || !!sp.board;
   const boards = (sp.board || "").split(",").filter((b): b is Board => BOARDS.includes(b as Board));
   const listings = await allListings(companies);
@@ -51,7 +51,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const sort = sp.sort === "newest" ? "newest" : "match";
   const since = cutoff(posted);
   const recent = since ? listings.filter((l) => l.postedAt && new Date(l.postedAt).getTime() >= since) : listings;
-  let ranked = rankListings(recent, { profile, query: q, location, limit: sort === "newest" ? recent.length : 200, boards: boards.length ? boards : undefined, field });
+  let ranked = rankListings(recent, { profile, searchCountry: location === known.searchCountry ? known.searchCountry : undefined, query: q, location, limit: sort === "newest" ? recent.length : 200, boards: boards.length ? boards : undefined, field });
   // By time, not by text: boards write dates with different time-zone offsets.
   if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0)).slice(0, 200);
   const welcome = !!profile && sp.from === "resume";
@@ -104,7 +104,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
         <form action={setSearchCountryAction} className="flex flex-col gap-3 border border-line-strong bg-surface p-4 md:flex-row md:items-center md:px-5">
           <div className="flex items-start gap-3 md:flex-1">
             <span className="mt-[3px] h-2 w-2 shrink-0 bg-accent" aria-hidden />
-            <div><div className="text-[14px] font-medium">Which country do you want to work in?</div><p className="mt-0.5 text-[13px] text-muted">Suggestions below are ranked for that country plus remote roles. Change it any time on the Answers page.</p></div>
+            <div><div className="text-[14px] font-medium">Which country do you want to work in?</div><p className="mt-0.5 text-[13px] text-muted">Choose a country for job recommendations. This won’t change your work authorization answers.</p></div>
           </div>
           <input name="country" placeholder="Country" className="field mono h-9 md:w-48" aria-label="Country" required />
           <SubmitButton pending="Saving" className="btn-primary h-9">Show roles</SubmitButton>

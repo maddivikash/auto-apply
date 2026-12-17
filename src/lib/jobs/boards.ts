@@ -5,6 +5,7 @@
  */
 import { resumeScorer } from "./resume-score";
 import type { Profile } from "../profile/types";
+import { countryOf } from "../defaults";
 import { after } from "next/server";
 import { getDoc, putDoc } from "../docs";
 import type { Board } from "./fetch";
@@ -172,7 +173,7 @@ export function fieldsOf(title: string): JobField[] {
   return JOB_FIELDS.filter((f) => f.match.test(title) && !(f.id === "management" && /^\s*(senior |sr\.? |lead |principal |associate |group )?product manager\b/i.test(title))).map((f) => f.id);
 }
 
-export type SearchOptions = { profile?: Profile | null; query: string; location?: string; limit?: number; boards?: Board[]; field?: JobField };
+export type SearchOptions = { searchCountry?: string; profile?: Profile | null; query: string; location?: string; limit?: number; boards?: Board[]; field?: JobField };
 
 export function rankListings(listings: Listing[], opts: SearchOptions) {
   const match = opts.profile ? resumeScorer(opts.profile) : undefined;
@@ -193,7 +194,15 @@ export function rankListings(listings: Listing[], opts: SearchOptions) {
     if (engineering && /engineer|developer/i.test(title)) score += 1;
     if (/(staff|principal|intern)\b/i.test(title) || (opts.field !== "management" && /(director|vp|head|manager)\b/i.test(title) && engineering)) score -= 2;
     const inIndia = INDIA.test(l.location); const isRemote = l.remote;
-    if (loc) {
+    if (opts.searchCountry) {
+      const place = l.location.trim().toLowerCase();
+      const target = opts.searchCountry.toLowerCase();
+      const local = place.split(/[,;|/()]+|\s+[-–]\s+/).some(part => part.trim() === target) ||
+        countryOf(l.location)?.toLowerCase() === target || (target === "united states" && place === "us");
+      const worldwide = isRemote && /^(remote|global|worldwide|anywhere|remote [-–·] worldwide|remote \(worldwide\))$/.test(place);
+      if (!local && !worldwide) return null;
+      score += local ? 3 : 1;
+    } else if (loc) {
       let ok = false;
       if (wantsIndia && inIndia) { ok = true; score += 3; }
       // Remote counts, but a remote role in the person's own country counts more than one elsewhere.

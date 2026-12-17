@@ -12,8 +12,7 @@ import { scheduleProcessing } from "@/lib/apply/schedule";
 import { draftAnswers } from "@/lib/apply/draft";
 import { fetchJob } from "@/lib/jobs/fetch";
 import { companyFromUrl, addUserCompany } from "@/lib/jobs/boards";
-import { pdfToText, textToProfile } from "@/lib/profile/import";
-import { mergeProfiles } from "@/lib/profile/merge";
+import { seedAnswersFromProfile } from "@/lib/profile/seed";
 import { withProfileFallback } from "@/lib/apply/answers";
 import { answerGaps, profileGaps } from "@/lib/onboarding";
 import { LABEL } from "@/components/status";
@@ -234,9 +233,9 @@ export async function setSearchCountryAction(formData: FormData) {
   const country = String(formData.get("country") || "").trim().slice(0, 60);
   if (!country) redirect("/discover");
   const current = Settings.parse((await getSettings(userId)) ?? {});
-  await saveSettings(userId, { ...current, workAuthorizedCountries: current.workAuthorizedCountries || country });
-  revalidatePath("/discover");
-  redirect(`/discover?location=${encodeURIComponent(`${country}, Remote`)}`);
+  await saveSettings(userId, { ...current, searchCountry: country });
+  revalidatePath("/", "layout");
+  redirect(formData.get("from") === "resume" ? "/discover?from=resume" : "/discover");
 }
 
 /** Add a company's Greenhouse, Lever or Ashby board to the user's Discover list. */
@@ -275,44 +274,6 @@ export async function deleteAction(formData: FormData) {
 }
 
 // ---- profile ---------------------------------------------------------------
-
-export async function importResumeAction(formData: FormData) {
-  const userId = await requireUserId();
-  const files = formData.getAll("resume").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 4);
-  if (files.length === 0) redirect("/profile?error=file");
-  const mode = formData.get("mode") === "replace" ? "replace" : "merge";
-  const previous = await getProfile(userId);
-  let profile: Profile;
-  try {
-    // Read every file, then structure each one with the model in parallel. One bad file fails the whole import with its name.
-    const texts = await Promise.all(files.map(async (file) => {
-      const text = file.type === "application/pdf" || file.name.endsWith(".pdf") ? await pdfToText(new Uint8Array(await file.arrayBuffer())) : await file.text();
-      if (text.length < 200) throw new Error(`${file.name} had no readable text. Use a text-based PDF.`);
-      return text;
-    }));
-    const parsed = await Promise.all(texts.map((t) => textToProfile(t)));
-    const existing = mode === "merge" ? previous : null;
-    const start = existing ? Profile.parse(existing) : parsed.shift()!;
-    profile = parsed.reduce((acc, p) => mergeProfiles(acc, p), start);
-  } catch (e) {
-    if ((e as Error)?.message === "NEXT_REDIRECT" || String((e as { digest?: string })?.digest || "").startsWith("NEXT_REDIRECT")) throw e;
-    redirect(`/profile?error=${encodeURIComponent(`Could not read ${files.length > 1 ? "those resumes" : "that resume"}: ${(e as Error).message.slice(0, 160)}`)}`);
-  }
-  const email = await userEmail();
-  if (!profile.email && email) profile.email = email;
-  await saveProfile(userId, profile);
-  await seedAnswersFromProfile(userId, profile, email);
-  revalidatePath("/", "layout");
-  redirect("/discover?from=resume");
-}
-
-/** Fill the Answers page blanks from the profile, then bring every open application up to date. */
-async function seedAnswersFromProfile(userId: string, profile: Profile, email: string | null) {
-  const current = Settings.parse((await getSettings(userId)) ?? {});
-  const seeded = withProfileFallback(current, profile, email);
-  await saveSettings(userId, seeded);
-  await refreshOpenApplications(userId, seeded);
-}
 
 /** Re-derive rule answers on every application that is not done yet, so filled-in details stop being asked. */
 async function refreshOpenApplications(userId: string, settings: Settings) {

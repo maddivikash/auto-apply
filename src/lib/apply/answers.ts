@@ -43,7 +43,7 @@ export function withProfileFallback(s: Settings, p: Profile | null | undefined, 
     website: or(s.website, httpsUrl(p.website)),
     currentCompany: or(s.currentCompany, p.roles[0]?.company),
     currentTitle: or(s.currentTitle, p.roles[0]?.title),
-    workAuthorizedCountries: or(s.workAuthorizedCountries, countryOf(p.location)),
+    // Residence and desired job location do not establish work authorization.
     yearsExperience: or(s.yearsExperience, yearsFrom(p.roles.map((r) => r.start))),
     education: p.education?.length ? p.education : s.education || [],
     notifyEmail: or(s.notifyEmail, accountEmail || email)
