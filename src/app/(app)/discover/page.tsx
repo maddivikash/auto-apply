@@ -106,7 +106,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
             <span className="mt-[3px] h-2 w-2 shrink-0 bg-accent" aria-hidden />
             <div><div className="text-[14px] font-medium">Which country do you want to work in?</div><p className="mt-0.5 text-[13px] text-muted">Suggestions below are ranked for that country plus remote roles. Change it any time on the Answers page.</p></div>
           </div>
-          <input name="country" placeholder="India" className="field mono h-9 md:w-48" aria-label="Country" required />
+          <input name="country" placeholder="Country" className="field mono h-9 md:w-48" aria-label="Country" required />
           <SubmitButton pending="Saving" className="btn-primary h-9">Show roles</SubmitButton>
         </form>
       )}
@@ -118,7 +118,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
           {JOB_FIELDS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
         <input name="q" defaultValue={q} placeholder="Title words: AI agents, platform, growth" className="field mono h-11 flex-1 text-[13.5px]" aria-label="Title words" />
-        <input name="location" defaultValue={location} placeholder="Location: Bengaluru, India, Remote" className="field mono h-11 md:w-64 text-[13.5px]" aria-label="Location" />
+        <input name="location" defaultValue={location} placeholder="City" className="field mono h-11 md:w-64 text-[13.5px]" aria-label="City" />
         {boards.length > 0 && <input type="hidden" name="board" value={boards.join(",")} />}
         <button className="btn-primary h-11 px-5">Search</button>
         </div>
