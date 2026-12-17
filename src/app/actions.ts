@@ -303,8 +303,7 @@ export async function importResumeAction(formData: FormData) {
   await saveProfile(userId, profile);
   await seedAnswersFromProfile(userId, profile, email);
   revalidatePath("/", "layout");
-  if (!previous) redirect("/discover?from=resume");
-  redirect(`/profile?imported=${files.length}&mode=${mode}`);
+  redirect("/discover?from=resume");
 }
 
 /** Fill the Answers page blanks from the profile, then bring every open application up to date. */

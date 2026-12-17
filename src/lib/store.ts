@@ -65,6 +65,7 @@ export type Application = {
   emailedAt?: string;
   approvedAt?: string;
   autoSubmitApproval?: string;
+  autoAfterPrep?: boolean;
   filledScreenshotUrl?: string;
   runnerNotes?: string[];
   /** When the "form is filled" alert and email last went out, so re-fills do not repeat them. */

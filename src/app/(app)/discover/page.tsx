@@ -1,3 +1,7 @@
+import { TopMatches } from "@/components/top-matches";
+import { listApplications, saveApplication } from "@/lib/store";
+import { scheduleProcessing } from "@/lib/apply/schedule";
+import { nanoid } from "nanoid";
 import Link from "next/link";
 import { ExternalLink, SearchX } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
@@ -50,6 +54,33 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   let ranked = rankListings(recent, { profile, query: q, location, limit: sort === "newest" ? recent.length : 200, boards: boards.length ? boards : undefined, field });
   // By time, not by text: boards write dates with different time-zone offsets.
   if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0)).slice(0, 200);
+  const welcome = !!profile && sp.from === "resume";
+  const seen = new Set(welcome ? (await listApplications(uid)).map(a => a.url) : []);
+  const top = [];
+  if (welcome) for (const job of ranked) {
+    if (!job.fit?.percent || seen.has(job.url)) continue;
+    seen.add(job.url);
+    top.push({ title: job.title, company: job.company, location: job.location, url: job.url, percent: job.fit.percent });
+    if (top.length === 3) break;
+  }
+  // The server action captures the exact offers shown, never an arbitrary posting from the client.
+  const offered = top.map(job => job.url);
+  async function enqueue(urls: string[]) {
+    "use server";
+    const userId = await requireUserId();
+    if (userId !== uid || !Array.isArray(urls) || !urls.length || urls.length > 3 ||
+        !urls.every(url => offered.includes(url)) || !(await getProfile(userId))) throw new Error("Invalid selection");
+    const existing = new Set((await listApplications(userId)).map(a => a.url));
+    const selected = [...new Set(urls)];
+    for (const url of selected) {
+      if (existing.has(url)) continue;
+      const id = nanoid(10);
+      const now = new Date().toISOString();
+      await saveApplication({ id, userId, url, createdAt: now, updatedAt: now, status: "queued", questions: [], autoAfterPrep: true });
+      scheduleProcessing(userId, id);
+    }
+    return selected;
+  }
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
   const results = ranked.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -59,6 +90,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const toggleBoard = (b: Board) => { const set = new Set(boards); if (set.has(b)) set.delete(b); else set.add(b); const p = new URLSearchParams({ q, location, field: field ?? "", posted, sort }); if (set.size) p.set("board", [...set].join(",")); return `/discover?${p}`; };
   return (
     <FilterProvider>
+    {top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} connected={!!settings?.runnerToken} />}
     <div className="space-y-8">
       <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Discover"} description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Refreshed every six hours and completely free. Anything here can be prepared with one click.`} />
 

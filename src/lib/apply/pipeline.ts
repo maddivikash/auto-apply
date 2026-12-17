@@ -18,6 +18,8 @@ import type { Profile } from "../profile/types";
 export async function processApplication(userId: string, id: string): Promise<void> {
   const app = await getApplication(userId, id);
   if (!app) throw new Error(`application ${id} not found`);
+  const auto = app.status === "queued" && app.autoAfterPrep;
+  app.autoAfterPrep = undefined;
   const t0 = Date.now();
   let last = t0;
   const step = async (status: Application["status"]) => {
@@ -152,9 +154,14 @@ export async function processApplication(userId: string, id: string): Promise<vo
     await questionsTask;
     app.error = undefined;
     app.editedAt = undefined;
-    await step("ready");
-
     const open = app.questions.filter((q) => q.needsHuman).length;
+    if (auto && !open && app.resumePdfUrl && app.job) {
+      app.approvedAt = app.autoSubmitApproval = new Date().toISOString();
+      await step("approved");
+      // The runner may have picked this up immediately. Never overwrite its progress.
+      return;
+    }
+    await step("ready");
     await addNotification({ userId, kind: open ? "needs_details" : "ready", applicationId: id, title: `Resume ready for ${job.company}`, body: open ? `${open} question${open > 1 ? "s" : ""} need your answer before approval.` : "All form questions have answers. Review and approve." });
     await emailResumeReady(to, app, rendered.pdf, resumeFileName(profile.name));
     app.emailedAt = new Date().toISOString();
