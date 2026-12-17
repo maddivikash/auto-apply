@@ -74,3 +74,8 @@ export async function markRunnerSeen(uid: string, client: string): Promise<void>
   await putDoc(seenKey(uid), { at: now, client: client.slice(0, 80) } satisfies RunnerSeen);
 }
 export const runnerSeen = (uid: string) => getDoc<RunnerSeen>(seenKey(uid));
+
+export async function runnerOnline(uid: string) {
+  const seen = await runnerSeen(uid).catch(() => null);
+  return !!seen && Date.now() - seen.at < 180000;
+}

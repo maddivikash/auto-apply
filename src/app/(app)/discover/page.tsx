@@ -1,3 +1,4 @@
+import { runnerOnline } from "@/lib/runner-link";
 import { SubmissionSwitch } from "@/components/submission-mode";
 import { ApplicationForm } from "@/components/application-form";
 import { TopMatches } from "@/components/top-matches";
@@ -81,7 +82,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     });
     if (!(await queueApplications(userId, apps))) return null;
     for (const app of apps) scheduleProcessing(userId, app.id);
-    return selected;
+    return { selected, setup: auto === true && apps.length > 0 && !(await runnerOnline(userId)), count: apps.length };
   }
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
@@ -92,7 +93,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const toggleBoard = (b: Board) => { const set = new Set(boards); if (set.has(b)) set.delete(b); else set.add(b); const p = new URLSearchParams({ q, location, field: field ?? "", posted, sort }); if (set.size) p.set("board", [...set].join(",")); return `/discover?${p}`; };
   return (
     <FilterProvider>
-    {top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} connected={!!settings?.runnerToken} />}
+    {top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} />}
     <div className="space-y-8">
       <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Browse jobs"} description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Updated every six hours. Browse and apply manually for free.`} />
 

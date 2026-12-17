@@ -1,21 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AutomationSetup } from "./automation-setup";
 import { SubmissionSwitch, useSubmissionMode } from "./submission-mode";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ExternalLink } from "lucide-react";
 
 type Match = { title: string; company: string; location: string; url: string; percent: number };
-export function TopMatches({ jobs, enqueue, connected }: {
+export function TopMatches({ jobs, enqueue }: {
   jobs: Match[];
-  enqueue: (urls: string[], auto: boolean) => Promise<string[] | null>;
-  connected: boolean;
+  enqueue: (urls: string[], auto: boolean) => Promise<{ selected: string[]; setup: boolean; count: number } | null>;
 }) {
   const { auto } = useSubmissionMode();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [queued, setQueued] = useState<string[]>([]);
+  const [setup, setSetup] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const remaining = jobs.filter(job => !queued.includes(job.url));
@@ -23,7 +24,7 @@ export function TopMatches({ jobs, enqueue, connected }: {
     const el = dialog.current;
     el?.showModal();
     return () => el?.close();
-  }, []);
+  }, [setup]);
 
   function close() {
     dialog.current?.close();
@@ -41,13 +42,19 @@ export function TopMatches({ jobs, enqueue, connected }: {
         window.dispatchEvent(new Event("lazyapply:limit"));
         return;
       }
-      setQueued(prev => [...new Set([...prev, ...accepted])]);
+      const all = [...new Set([...queued, ...accepted.selected])];
+      setQueued(all);
+      if (accepted.setup) setSetup(accepted.count);
+      else if (all.length === jobs.length) router.replace("/dashboard");
     } catch {
       setError("Could not confirm the queue. Check Applications before trying again.");
     } finally {
       setBusy(false);
     }
   }
+
+  if (setup) return <AutomationSetup count={setup} track={() => router.replace("/dashboard")}
+    back={remaining.length ? () => setSetup(0) : undefined} />;
 
   return (
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) close(); }}
@@ -71,7 +78,6 @@ export function TopMatches({ jobs, enqueue, connected }: {
           </li>
         ))}
       </ul>
-      {!connected && <p className="mb-3 text-sm"><Link className="underline" href="/runner">Connect your runner once per computer</Link> to fill and submit. You can queue jobs now.</p>}
       <div aria-live="polite" className="text-sm">
         {error && <p className="mb-3 text-danger">{error}</p>}
         {queued.length > 0 && <p className="mb-3">{queued.length} queued. <Link className="underline" href="/dashboard">Track applications</Link></p>}

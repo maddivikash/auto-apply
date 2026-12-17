@@ -26,7 +26,11 @@ import { validate } from "@/lib/resume/tailor";
 import { resumeProfileFor } from "@/lib/apply/pipeline";
 import { launchBrowser } from "@/lib/browser";
 import { ensureJobDescription, rescore } from "@/lib/apply/match-repair";
-import { approveLink, linkForCode } from "@/lib/runner-link";
+import { approveLink, linkForCode, runnerOnline } from "@/lib/runner-link";
+
+export async function checkRunnerAction() {
+  return runnerOnline(await requireUserId());
+}
 
 export async function createApplicationAction(formData: FormData) {
   const userId = await requireUserId();
@@ -44,6 +48,7 @@ export async function createApplicationAction(formData: FormData) {
   if (!(await queueApplications(userId, [app]))) return "limit" as const;
   scheduleProcessing(userId, id);
   revalidatePath("/", "layout");
+  if (autoAfterPrep && !(await runnerOnline(userId))) return { id };
   redirect(`/a/${id}`);
 }
 
