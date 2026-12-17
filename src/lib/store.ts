@@ -64,6 +64,7 @@ export type Application = {
   questions: QuestionState[];
   emailedAt?: string;
   approvedAt?: string;
+  autoSubmitApproval?: string;
   filledScreenshotUrl?: string;
   runnerNotes?: string[];
   /** When the "form is filled" alert and email last went out, so re-fills do not repeat them. */

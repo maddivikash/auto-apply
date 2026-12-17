@@ -47,9 +47,9 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const sort = sp.sort === "newest" ? "newest" : "match";
   const since = cutoff(posted);
   const recent = since ? listings.filter((l) => l.postedAt && new Date(l.postedAt).getTime() >= since) : listings;
-  let ranked = rankListings(recent, { query: q, location, limit: 200, boards: boards.length ? boards : undefined, field });
+  let ranked = rankListings(recent, { profile, query: q, location, limit: sort === "newest" ? recent.length : 200, boards: boards.length ? boards : undefined, field });
   // By time, not by text: boards write dates with different time-zone offsets.
-  if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0));
+  if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0)).slice(0, 200);
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
   const results = ranked.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -60,9 +60,14 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   return (
     <FilterProvider>
     <div className="space-y-8">
-      <PageHeader title="Discover" description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Refreshed every six hours and completely free. Anything here can be prepared with one click.`} />
+      <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Discover"} description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Refreshed every six hours and completely free. Anything here can be prepared with one click.`} />
 
-      {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Prepare, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
+      {profile && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-go-soft px-5 py-4">
+        <div><h2 className="font-semibold">{sp.from === "resume" ? "Profile saved. Here are your matches." : "Your resume matches"}</h2>
+        <p className="mt-1 text-sm text-muted">Scores show how closely job titles match your roles and skills. Check the posting for full requirements.</p></div>
+        <Link className="btn-ghost h-9" href="/profile">Review profile</Link>
+      </div>}
+      {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Start application, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
       {needsCountry && (
         <form action={setSearchCountryAction} className="flex flex-col gap-3 border border-line-strong bg-surface p-4 md:flex-row md:items-center md:px-5">
           <div className="flex items-start gap-3 md:flex-1">
@@ -121,14 +126,18 @@ export default async function Discover({ searchParams }: { searchParams: Promise
         ) : (
           <ul className="divide-rows">
             {results.map((l) => (
-              <li key={`${l.board}/${l.id}`} className="grid gap-3 px-5 py-3.5 md:grid-cols-[1fr_auto_auto] md:items-center md:gap-5">
+              <li key={`${l.board}/${l.token}/${l.id}`} className="grid gap-3 px-5 py-3.5 md:grid-cols-[1fr_auto_auto] md:items-center md:gap-5">
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-medium">{l.company}, {l.title}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
+                    {l.fit && <span className="rounded-full bg-go-soft px-2.5 py-1 text-xs font-semibold tabular-nums text-go">{l.fit.percent}% title match</span>}
+                    {l.company}, {l.title}
+                  </div>
+                  {!!l.fit?.hits.length && <p className="mt-1 text-xs text-muted">Matched on {l.fit.hits.slice(0, 5).join(" · ")}</p>}
                   <div className="meta mt-1 flex flex-wrap items-center gap-x-3"><span className="truncate">{l.location || (l.remote ? "Remote" : "Location not listed")}</span><span>{BOARD_NAME[l.board]}</span>{fieldsOf(l.title).map((f) => <span key={f} className={f === field ? "text-accent" : ""}>{JOB_FIELDS.find((x) => x.id === f)!.label}</span>)}{l.postedAt && <span>{new Date(l.postedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}</div>
                 </div>
                 <a href={l.url} target="_blank" rel="noreferrer" className="btn-quiet h-8 text-[12.5px]"><ExternalLink size={13} /> Posting</a>
                 {profile
-                  ? <form action={createApplicationAction}><input type="hidden" name="url" value={l.url} /><SubmitButton pending="Preparing" className="btn-ghost h-8 text-[12.5px]">Prepare</SubmitButton></form>
+                  ? <form action={createApplicationAction}><input type="hidden" name="url" value={l.url} /><SubmitButton pending="Preparing" className="btn-ghost h-8 text-[12.5px]">Start application</SubmitButton></form>
                   : <button type="button" disabled title="Upload your resume first: every application is written from it" className="btn-ghost h-8 cursor-not-allowed text-[12.5px] opacity-40">Prepare</button>}
               </li>
             ))}

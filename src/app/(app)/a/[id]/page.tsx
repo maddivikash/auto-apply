@@ -7,7 +7,7 @@ import { Settings } from "@/lib/profile/types";
 import { refreshAnswers, withProfileFallback } from "@/lib/apply/answers";
 import { markStale } from "@/lib/apply/stale";
 import { openQuestions } from "@/lib/stats";
-import { approveAction, deleteAction, reprocessAction, requestSubmitAction, saveAnswersAction, submitCodeAction, markSubmittedAction, requestNewCodeAction, chooseResumeAction, acceptDraftsAction, redraftAction, applyTemplateAction } from "../../../actions";
+import { fillAndSubmitAction, approveAction, deleteAction, reprocessAction, requestSubmitAction, saveAnswersAction, submitCodeAction, markSubmittedAction, requestNewCodeAction, chooseResumeAction, acceptDraftsAction, redraftAction, applyTemplateAction } from "../../../actions";
 import { TemplateSwitch } from "@/components/template-switch";
 import { ResumeFrame } from "@/components/resume-frame";
 import { resumeHtml } from "@/lib/resume/templates";
@@ -77,7 +77,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
         <Notice tone="danger"><span className="font-medium">The last Submit did not go through.</span> {app.error.replace(/\s+/g, " ").slice(0, 400)} <span className="text-fg">Fix anything listed, then press Submit again.</span></Notice>
       )}
       {busy && (needsRunner
-        ? <Notice tone="accent">{LABEL[app.status]}. This step runs on your computer, so the runner must be running: start it with <code className="kbd">npx lazy-apply</code> and leave its window open. First time? <Link href="/runner" className="text-accent hover:underline">Set up the runner</Link>. This page updates on its own.</Notice>
+        ? <Notice tone="accent">{LABEL[app.status]}. This step runs on your computer, so the runner must be running: start it with <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.9.tgz</code> and leave its window open. First time? <Link href="/runner" className="text-accent hover:underline">Set up the runner</Link>. This page updates on its own.</Notice>
         : <Notice tone="accent">{LABEL[app.status]}. This page updates on its own. Writing the resume takes about a minute, and the runner is not needed until you approve.</Notice>)}
       {waitingForCode && (
         <div id="top-code" className="scroll-mt-6"><Notice tone="signal">
@@ -142,15 +142,17 @@ export default async function ApplicationPage({ params, searchParams }: { params
             <section className="panel">
               <div className="panel-head"><h2 className="text-[15px] font-semibold">Submission</h2></div>
               <ol className="divide-rows">
-                <Step n={1} title="Approve" state={step === 1 ? "current" : step > 1 ? "done" : "later"} body="The runner on your machine then fills the form without submitting.">
-                  {app.status === "ready" && <div className="mt-3 flex flex-wrap items-center gap-3"><ActionButton action={approveAction} id={app.id} pending="Approving" className="btn-go">Approve for filling</ActionButton>{blocked && <span className="text-[12.5px] text-signal">Answer the required questions first.</span>}</div>}
+                <Step n={1} title="Approve" state={step === 1 ? "current" : step > 1 ? "done" : "later"} body="Choose filling only to review the form first. Fill and submit sends this application automatically if checks pass.">
+                  {app.status === "ready" && <div className="mt-3 flex flex-wrap items-center gap-3"><ActionButton action={approveAction} id={app.id} pending="Approving" className="btn-go">Approve for filling</ActionButton>
+                    {!open.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go">Fill and submit</ActionButton>}
+                    {blocked && <span className="text-[12.5px] text-signal">Answer the required questions first.</span>}</div>}
                 </Step>
                 <Step n={2} title="The runner fills the form" state={step === 2 ? "current" : step > 2 ? "done" : "later"} body="It types every answer, attaches the PDF and leaves a screenshot.">
-                  {["approved", "filling"].includes(app.status) && <p className="mt-2 text-[12.5px] text-muted">Not running? Start it with <code className="kbd">npx lazy-apply</code>, or <Link href="/runner" className="text-accent hover:underline">set it up</Link> first.</p>}
+                  {["approved", "filling"].includes(app.status) && <p className="mt-2 text-[12.5px] text-muted">Not running? Start it with <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.9.tgz</code>, or <Link href="/runner" className="text-accent hover:underline">set it up</Link> first.</p>}
                   {app.filledScreenshotUrl && <a className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline" href={fileHref(app.id, "screenshot", app.filledScreenshotUrl)} target="_blank" rel="noreferrer"><Camera size={14} /> View the screenshot</a>}
                   {app.runnerNotes?.length ? <ul className="mt-3 space-y-1 text-[12.5px] text-muted">{app.runnerNotes.slice(-6).map((n, i) => <li key={i} className="mono break-words whitespace-pre-wrap">{n}</li>)}</ul> : null}
                 </Step>
-                <Step n={3} title="You press Submit" state={app.status === "submitted" ? "done" : step === 3 ? "current" : "later"} body="Nothing is sent before this.">
+                <Step n={3} title="Submit application" state={app.status === "submitted" ? "done" : step === 3 ? "current" : "later"} body="If you chose filling only or a check needs attention, review the form before submitting.">
                   {app.status === "filled" && <div className="mt-3"><ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go">Submit application</ActionButton></div>}
                   {app.status === "code_required" && <p className="mt-2 text-[12.5px] text-muted">{app.verificationCode ? "Code received. The runner is entering it." : "Waiting for the verification code above."}</p>}
                   {["filled", "submit_requested", "code_required"].includes(app.status) && (

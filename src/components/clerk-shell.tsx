@@ -12,6 +12,7 @@ const CLERK_TEXT = {
  * Server-side checks (auth() in pages and the middleware) do not depend on this provider.
  */
 export function ClerkShell({ children }: { children: React.ReactNode }) {
+  if (process.env.NODE_ENV !== "production" && process.env.DEV_FAKE_USER) return children;
   return (
     <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" signInFallbackRedirectUrl="/dashboard" signUpFallbackRedirectUrl="/profile?welcome=1" localization={CLERK_TEXT}>
       {children}

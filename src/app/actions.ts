@@ -88,7 +88,15 @@ export async function saveAnswersAction(formData: FormData) {
   redirect(`/a/${id}?saved=1`);
 }
 
-export async function approveAction(id: string): Promise<ActionResult> {
+export async function approveAction(id: string) {
+  return approve(id, false);
+}
+
+export async function fillAndSubmitAction(id: string) {
+  return approve(id, true);
+}
+
+async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
     const app = await getApplication(userId, id);
@@ -96,16 +104,21 @@ export async function approveAction(id: string): Promise<ActionResult> {
     if (app.status !== "ready") return { ok: false, error: `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.` };
     const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
     if (drafts) return { ok: false, error: `${drafts} AI draft${drafts > 1 ? "s" : ""} still need your confirmation. Edit or accept them first.` };
+    if (autoSubmit && (!app.resumePdfUrl || !app.job || openQuestions(app).length)) {
+      return { ok: false, error: "Review your resume and finish answering questions before submitting." };
+    }
     app.status = "approved"; app.approvedAt = new Date().toISOString();
+    app.autoSubmitApproval = autoSubmit ? app.approvedAt : undefined;
     await saveApplication(app);
     revalidatePath("/", "layout");
-    return { ok: true, message: "Approved. The runner on your machine fills the form next; make sure it is running (npx lazy-apply, set-up steps on the Runner page)." };
+    if (autoSubmit) return { ok: true, message: "Keep the runner open. It will submit this application if all checks pass." };
+    return { ok: true, message: "Approved. The runner on your machine fills the form next; make sure it is running (npx https://lazyapply.online/lazy-apply-0.1.9.tgz, set-up steps on the Runner page)." };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not approve." };
   }
 }
 
-/** The only path to a real submission. Requires the runner to have filled the form first. */
+/** Manual submission after review. Requires the runner to have filled the form first. */
 export async function requestSubmitAction(id: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
@@ -268,6 +281,7 @@ export async function importResumeAction(formData: FormData) {
   const files = formData.getAll("resume").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 4);
   if (files.length === 0) redirect("/profile?error=file");
   const mode = formData.get("mode") === "replace" ? "replace" : "merge";
+  const previous = await getProfile(userId);
   let profile: Profile;
   try {
     // Read every file, then structure each one with the model in parallel. One bad file fails the whole import with its name.
@@ -277,7 +291,7 @@ export async function importResumeAction(formData: FormData) {
       return text;
     }));
     const parsed = await Promise.all(texts.map((t) => textToProfile(t)));
-    const existing = mode === "merge" ? await getProfile(userId) : null;
+    const existing = mode === "merge" ? previous : null;
     const start = existing ? Profile.parse(existing) : parsed.shift()!;
     profile = parsed.reduce((acc, p) => mergeProfiles(acc, p), start);
   } catch (e) {
@@ -289,6 +303,7 @@ export async function importResumeAction(formData: FormData) {
   await saveProfile(userId, profile);
   await seedAnswersFromProfile(userId, profile, email);
   revalidatePath("/", "layout");
+  if (!previous) redirect("/discover?from=resume");
   redirect(`/profile?imported=${files.length}&mode=${mode}`);
 }
 
@@ -556,12 +571,12 @@ export async function applyTemplateAction(id: string, template: string): Promise
   }
 }
 
-/** Approve a "connect this computer" code from `npx lazy-apply`. Reuses the account's runner token if it has one. */
+/** Approve a "connect this computer" code from `npx https://lazyapply.online/lazy-apply-0.1.9.tgz`. Reuses the account's runner token if it has one. */
 export async function approveRunnerLinkAction(code: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
     const found = await linkForCode(code);
-    if (!found) return { ok: false, error: "This code has expired or was already used. Run npx lazy-apply again for a new one." };
+    if (!found) return { ok: false, error: "This code has expired or was already used. Run npx https://lazyapply.online/lazy-apply-0.1.9.tgz again for a new one." };
     const current = Settings.parse((await getSettings(userId)) ?? {});
     let token = current.runnerToken;
     if (!token || !(await userForRunnerToken(token))) {

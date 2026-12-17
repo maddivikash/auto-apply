@@ -3,6 +3,8 @@
  * started from 134 boards verified live on 19 Sep 2026; users add their own by pasting a careers URL.
  * Listings come from each board's public JSON API and are cached for six hours per board.
  */
+import { resumeScorer } from "./resume-score";
+import type { Profile } from "../profile/types";
 import { after } from "next/server";
 import { getDoc, putDoc } from "../docs";
 import type { Board } from "./fetch";
@@ -170,9 +172,10 @@ export function fieldsOf(title: string): JobField[] {
   return JOB_FIELDS.filter((f) => f.match.test(title) && !(f.id === "management" && /^\s*(senior |sr\.? |lead |principal |associate |group )?product manager\b/i.test(title))).map((f) => f.id);
 }
 
-export type SearchOptions = { query: string; location?: string; limit?: number; boards?: Board[]; field?: JobField };
+export type SearchOptions = { profile?: Profile | null; query: string; location?: string; limit?: number; boards?: Board[]; field?: JobField };
 
-export function rankListings(listings: Listing[], opts: SearchOptions): (Listing & { score: number })[] {
+export function rankListings(listings: Listing[], opts: SearchOptions) {
+  const match = opts.profile ? resumeScorer(opts.profile) : undefined;
   const q = words(opts.query || "").filter((w) => !["engineer", "software", "developer", "senior", "and", "or"].includes(w));
   const loc = (opts.location || "").trim();
   const wantsRemote = /remote|anywhere/i.test(loc);
@@ -200,9 +203,9 @@ export function rankListings(listings: Listing[], opts: SearchOptions): (Listing
     }
     if (l.postedAt) { const days = (Date.now() - new Date(l.postedAt).getTime()) / 86400000; if (days < 14) score += 1; }
     if (opts.boards?.length && !opts.boards.includes(l.board)) return null;
-    return { ...l, score };
-  }).filter((x): x is Listing & { score: number } => !!x);
-  return scored.sort((a, b) => b.score - a.score || (b.postedAt || "").localeCompare(a.postedAt || "")).slice(0, opts.limit ?? 50);
+    return { ...l, score, fit: match?.(l.title) };
+  }).filter(x => x !== null);
+  return scored.sort((a, b) => (b.fit?.percent ?? 0) - (a.fit?.percent ?? 0) || b.score - a.score || (b.postedAt || "").localeCompare(a.postedAt || "")).slice(0, opts.limit ?? 50);
 }
 
 export async function searchJobs(userId: string | undefined, opts: SearchOptions) {

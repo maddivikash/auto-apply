@@ -14,11 +14,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const app = await getApplication(uid, id);
   if (!app) return new Response("Not found", { status: 404 });
-  const body = (await req.json()) as { status?: ApplicationStatus; notes?: string[]; screenshotBase64?: string; error?: string; questions?: { label: string; required: boolean; type: string; options?: string[] }[] };
+  const body = (await req.json()) as { checkedApproval?: string; status?: ApplicationStatus; notes?: string[]; screenshotBase64?: string; error?: string; questions?: { label: string; required: boolean; type: string; options?: string[] }[] };
   const settings = withProfileFallback(Settings.parse((await getSettings(uid)) ?? {}), await getProfile(uid));
   const to = settings.notifyEmail || settings.email;
   reportEmailFailuresTo((message) => addNotification({ userId: uid, kind: "info", title: "Notification email not delivered", body: message }));
 
+  if (app.status === "submitted") return Response.json({ ok: true, application: app });
+  const send = app.status === "filling" && body.status === "filled" && !body.error &&
+    !!app.autoSubmitApproval && app.autoSubmitApproval === app.approvedAt &&
+    body.checkedApproval === app.approvedAt && !body.questions?.length &&
+    !app.questions.some((q) => q.needsHuman);
+  if (body.status && body.status !== "filling") app.autoSubmitApproval = undefined;
   if (body.screenshotBase64) app.filledScreenshotUrl = await saveFile(`users/${uid}/screenshots/${id}-${Date.now()}.png`, Buffer.from(body.screenshotBase64, "base64"), "image/png");
   if (body.notes?.length) app.runnerNotes = [...(app.runnerNotes || []), ...body.notes].slice(-30);
   if (body.questions?.length) {
@@ -31,7 +37,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   else if (body.status && ["filling", "filled", "submitted"].includes(body.status)) app.error = undefined;
   if (body.status && ALLOWED.includes(body.status)) {
     app.status = body.status;
-    if (body.status === "submitted") { app.submittedAt = new Date().toISOString(); await saveApplication(app); await addNotification({ userId: uid, kind: "submitted", applicationId: id, title: `Submitted to ${app.job?.company}` }); await emailSubmitted(to, app); }
+    if (send) app.status = "submit_requested";
+    else if (body.status === "submitted") { app.submittedAt = new Date().toISOString(); await saveApplication(app); await addNotification({ userId: uid, kind: "submitted", applicationId: id, title: `Submitted to ${app.job?.company}` }); await emailSubmitted(to, app); }
     else if (body.status === "filled") {
       // Alert and email once per approval; a re-fill of the same approval only refreshes the screenshot.
       const fresh = !app.filledNotifiedAt || (app.approvedAt && app.approvedAt > app.filledNotifiedAt);

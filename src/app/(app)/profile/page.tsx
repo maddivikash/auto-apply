@@ -25,7 +25,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <FileUp size={16} className="shrink-0 text-faint" />
               <input type="file" name="resume" accept=".pdf,.txt,.md" multiple required aria-label="Resume files, up to four" className="flex-1 text-fg file:mr-3 file:rounded-md file:border-0 file:bg-surface file:px-2.5 file:py-1 file:text-[12.5px] file:font-medium file:text-fg" />
             </label>
-            <SubmitButton pending="Reading, about a minute per file">{profile ? "Import" : "Build my profile"}</SubmitButton>
+            <SubmitButton pending="Reading, about a minute per file">{profile ? "Import" : "Save profile and show jobs"}</SubmitButton>
           </div>
           {profile && (
             <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]">

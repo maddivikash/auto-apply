@@ -1,3 +1,4 @@
+import { ResumeWelcome } from "@/components/resume-welcome";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -70,6 +71,8 @@ async function ProfileLink({ uid }: { uid: string }) {
 async function ResumeBanner({ uid }: { uid: string }) {
   if (await getProfile(uid)) return null;
   return (
+    <>
+    <ResumeWelcome uid={uid} />
     <HideOn path="/profile">
       <div className="relative mx-auto mt-6 max-w-[1280px] px-5 md:px-8">
         <div className="panel flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:px-5">
@@ -81,6 +84,7 @@ async function ResumeBanner({ uid }: { uid: string }) {
         </div>
       </div>
     </HideOn>
+    </>
   );
 }
 

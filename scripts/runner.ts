@@ -5,6 +5,7 @@
  *
  *   APP_URL=https://lazyapply.online RUNNER_TOKEN=... npx tsx scripts/runner.ts
  */
+import { phoneParts } from "../src/lib/apply/phone";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { tmpdir, homedir, platform } from "node:os";
 import { execFile, execFileSync } from "node:child_process";
 import { answerFor } from "../src/lib/defaults";
 import { resumeFileName } from "../src/lib/resume/filename";
-import { parsedEducation, degreeOptionPatterns, disciplineScore, schoolQueries, DISCIPLINE_MIN, type ParsedEducation } from "../src/lib/apply/education";
+import { parsedEducation, degreeOptionPatterns, disciplineScore, schoolQueries, DISCIPLINE_MIN } from "../src/lib/apply/education";
 import { discoverLiveFields, findEmptyRequiredLive } from "../src/lib/apply/discover";
 import { pickSuggestion, leverLocationPicked, ensureLeverLocation } from "../src/lib/apply/autocomplete";
 import type { Application, QuestionState } from "../src/lib/store";
@@ -56,7 +57,7 @@ const jitter = (min: number, max: number) => min + Math.random() * (max - min);
  * nudged with a final keystroke so the form's input handlers still fire.
  */
 async function typeAnswer(el: Locator, value: string) {
-  if (value.length <= 120) { await el.pressSequentially(value, { delay: jitter(35, 80), timeout: 0 }); return; }
+  if (value.length <= 120) { await el.pressSequentially(value, { delay: 15, timeout: 8000 }); return; }
   await el.fill(value.slice(0, -1));
   await el.pressSequentially(value.slice(-1), { delay: 40 });
 }
@@ -107,6 +108,7 @@ async function withFocusKept<T>(action: () => Promise<T>): Promise<T> {
 
 async function getBrowser(): Promise<Browser | BrowserContext> {
   if (browser && (("isConnected" in browser && browser.isConnected()) || !("isConnected" in browser))) return browser;
+  if (process.env.RUNNER_FIXTURE_URL) return browser = await chromium.launch({ headless: true });
   const profile = join(homedir(), ".auto-apply", PROFILE_DIR); mkdirSync(profile, { recursive: true });
   try {
     browser = await withFocusKept(() => chromium.launchPersistentContext(profile, { channel: "chrome", headless: false, viewport: null, args: ["--window-size=1400,1000", "--disable-blink-features=AutomationControlled"], ignoreDefaultArgs: ["--enable-automation"] }));
@@ -201,13 +203,14 @@ async function fillGreenhouse(page: Page, app: Application, notes: string[]) {
   await type("#first_name", SETTINGS.firstName);
   await type("#last_name", SETTINGS.lastName);
   await type("#email", SETTINGS.email);
-  const phoneDigits = SETTINGS.phone.replace(/[^\d+]/g, "");
-  const phoneCountry = SETTINGS.phoneCountry || (SETTINGS.workAuthorizedCountries || "").split(",")[0].trim() || countryFromPhone(SETTINGS.phone);
-  if (await root.locator("#country").count()) {
+  const phone = phoneParts(SETTINGS.phone);
+  const phoneCountry = SETTINGS.phoneCountry || phone.country || (SETTINGS.workAuthorizedCountries || "").split(",")[0].trim();
+  const hasCountry = await root.locator("#country").count();
+  if (hasCountry) {
     if (!phoneCountry) notes.push("Phone country unknown: set it on the Answers page");
-    else (await pickOption("#country", phoneCountry, new RegExp(`^${phoneCountry}\\b`, "i"))) || notes.push(`Could not pick phone country ${phoneCountry}`);
+    else if (!(await pickOption("#country", phoneCountry, new RegExp(`^${phoneCountry}\\b`, "i")))) notes.push(`Could not pick phone country ${phoneCountry}`);
   }
-  await type("#phone", phoneDigits.replace(/^\+\d{1,3}/, ""));
+  await type("#phone", hasCountry ? phone.national : phone.digits);
   if (await root.locator("#candidate-location").count() && SETTINGS.location) {
     const city = SETTINGS.location.split(",")[0].trim();
     await type("#candidate-location", city);
@@ -257,7 +260,7 @@ async function fillGreenhouse(page: Page, app: Application, notes: string[]) {
         else notes.push(`Could not select "${value}" for ${q.label}; left blank for you to tick`);
       }
     } else {
-      (await type(sel, value)) || notes.push(`Field not found: ${q.label}`);
+      if (!(await type(sel, value))) notes.push(`Field not found: ${q.label}`);
     }
   }
 
@@ -401,14 +404,6 @@ async function fillAshbyEducation(page: Page, notes: string[]) {
   }
 }
 
-/** Country from an international dialling prefix, for the phone country picker. */
-function countryFromPhone(phone: string): string {
-  const m = /^\+(\d{1,3})/.exec((phone || "").replace(/[\s()-]/g, ""));
-  const map: Record<string, string> = { "1": "United States", "44": "United Kingdom", "91": "India", "49": "Germany", "33": "France", "61": "Australia", "65": "Singapore", "971": "United Arab Emirates", "81": "Japan", "31": "Netherlands", "353": "Ireland", "34": "Spain", "39": "Italy", "46": "Sweden", "41": "Switzerland", "55": "Brazil", "52": "Mexico", "27": "South Africa", "86": "China", "82": "South Korea" };
-  if (!m) return "";
-  return map[m[1]] || map[m[1].slice(0, 2)] || map[m[1].slice(0, 1)] || "";
-}
-
 /** Statements a form asks the applicant to agree to; a required one is ticked rather than asked about. */
 const ACKNOWLEDGEMENT = /acknowledg|certif|i agree|agree to|agreement|consent|i confirm|i understand|accept the|attest|declare|i have read|authori[sz]e/i;
 
@@ -493,10 +488,9 @@ async function attachResumeGeneric(page: Page, resumePath: string, notes: string
 }
 
 async function discoverAndFillGeneric(page: Page, app: Application, notes: string[]) {
-  // Lever and Ashby pages keep analytics beacons open, so "networkidle" may never arrive. Wait for the
-  // document, give the network a short grace period, then wait for the form itself.
+  // Wait for the actual form. Analytics requests can keep the network busy indefinitely.
   await page.waitForLoadState("domcontentloaded");
-  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+
   await page.locator("form, input[type=file], input[name], textarea").first().waitFor({ timeout: 20000 }).catch(() => { throw new Error("The application form did not appear within 20 seconds; the posting may have closed or need a click to open the form."); });
   const resumePath = await downloadResume(app);
   await attachResumeGeneric(page, resumePath, notes);
@@ -571,8 +565,8 @@ async function discoverAndFillGeneric(page: Page, app: Application, notes: strin
           continue;
         }
         await typeAnswer(el, typed);
-        let picked = await pickSuggestion(page, typed, isPlace ? 8000 : 1300);
         const combobox = (await el.getAttribute("role")) === "combobox" || !!(await el.getAttribute("aria-autocomplete"));
+        let picked = isPlace || combobox ? await pickSuggestion(page, typed, isPlace ? 8000 : 1300) : undefined;
         if (!picked && isPlace && combobox) {
           // Ashby's location (and others like it) throw the typed text away unless a suggestion is chosen:
           // take the highlighted one with the keyboard, then check the list closed with a value in place.
@@ -623,9 +617,10 @@ async function submitGeneric(page: Page) {
   await btn.scrollIntoViewIfNeeded(); await page.waitForTimeout(jitter(800, 2000));
   await btn.hover(); await page.waitForTimeout(jitter(200, 600));
   await btn.click();
-  await page.waitForTimeout(5000);
+  await page.getByText(/thank(s| you) for (applying|your application)|application (has been |was |is )?(successfully )?(submitted|received)|we(['’]ve| have)? received your application|needs corrections|missing entry for required field/i).first()
+    .waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
   const text = (await page.evaluate(() => document.body.innerText)).toLowerCase();
-  if (/thank you|submitted|we('ve| have) received|success/i.test(text)) return true;
+
   const corrections = [...text.matchAll(/missing entry for required field:\s*([^\n]+)/gi)].map((m) => m[1].trim());
   if (/needs corrections|could not read this file/i.test(text) || corrections.length) {
     const fileProblem = /could not read this file/i.test(text) ? ["Resume upload was rejected; re-attach it in the window"] : [];
@@ -636,6 +631,7 @@ async function submitGeneric(page: Page) {
     throw new Error("The site flagged the submission as possible spam. The form is still filled in the window: wait a few minutes, then press Submit there yourself, and use Mark as submitted here. The runner will not retry this host for a while.");
   }
   if (/captcha|robot|verify you are human/i.test(text) || (await page.locator("iframe[src*=hcaptcha], iframe[src*=recaptcha], iframe[src*=turnstile]").count())) throw new Error("A captcha is shown. Solve it in the window, press Submit there, then use Mark as submitted here.");
+  if (/thank(s| you) for (applying|your application)|application (has been |was |is )?(successfully )?(submitted|received)|we(['’]ve| have)? received your application/i.test(text)) return true;
   throw new Error("No confirmation text after submit");
 }
 
@@ -644,7 +640,6 @@ async function submitGeneric(page: Page) {
  * over the Submit button, and nobody needs to see it: close it with the site's own button.
  */
 async function dismissCookieBanner(page: Page) {
-  await page.waitForTimeout(800);
   const button = page.getByRole("button", { name: /^(dismiss|accept( all)?( cookies)?|got it|i agree|agree|ok(ay)?|allow all)$/i })
     .filter({ visible: true }).first();
   if (await button.count().catch(() => 0)) await button.click({ timeout: 3000 }).catch(() => {});
@@ -655,9 +650,11 @@ async function dismissCookieBanner(page: Page) {
 async function fill(app: Application) {
   const notes: string[] = [];
   await report(app.id, { status: "filling", notes: ["Runner picked up the application"] });
-  const b = await getBrowser();
-  const page = await withFocusKept(() => b.newPage({ viewport: { width: 1380, height: 940 } }));
+  let opened: Page | undefined;
   try {
+    const b = await getBrowser();
+    const page = await withFocusKept(() => b.newPage({ viewport: { width: 1380, height: 940 } }));
+    opened = page;
     await withFocusKept(() => page.goto(app.job!.applyUrl.replace(/#app$/, ""), { waitUntil: "domcontentloaded" }));
     await dismissCookieBanner(page);
     if (app.job!.board === "greenhouse") await fillGreenhouse(page, app, notes);
@@ -666,10 +663,15 @@ async function fill(app: Application) {
     await dismissCookieBanner(page);
     const shot = await page.screenshot({ fullPage: true });
     live.set(app.id, { page, app, filledAt: Date.now() });
-    await report(app.id, { status: "filled", notes, screenshotBase64: shot.toString("base64") });
-    log(`filled ${app.id} (${app.job!.company}), waiting for Submit in the app`);
+    const checkedApproval = !DRY_RUN && app.autoSubmitApproval && app.status === "approved" &&
+      notes.some((n) => n.startsWith("Resume attached")) &&
+      !notes.some((n) => /could not|check it|needs your|acknowledgement/i.test(n))
+      ? app.autoSubmitApproval : undefined;
+    const result = await report(app.id, { status: "filled", checkedApproval, notes, screenshotBase64: shot?.toString("base64") });
+    log(`filled ${app.id} (${app.job!.company}), ${result.application.status}`);
+    return result.application.status === "submit_requested";
   } catch (e) {
-    const shot = await page.screenshot({ fullPage: true }).catch(() => null);
+    const shot = await opened?.screenshot({ fullPage: true }).catch(() => null);
     // Playwright appends a wall of "=== logs ===" to timeout errors; the first line is the message.
     await report(app.id, { status: "failed", error: `Runner: ${(e as Error).message.split("\n")[0].slice(0, 200)}`, notes, screenshotBase64: shot?.toString("base64") });
     log(`fill failed ${app.id}:`, (e as Error).message);
@@ -691,7 +693,7 @@ async function submit(app: Application) {
       log(fixed ? `repaired location for ${app.id}: "${fixed}"` : `could not repair location for ${app.id}`);
     }
     // A person checks the form before pressing Submit; so does the runner. Empty required fields go back to the user as questions.
-    const missing = await findEmptyRequiredLive(entry.page).catch(() => [] as string[]);
+    const missing = await findEmptyRequiredLive(entry.page);
     if (missing.length) {
       const known = new Set(app.questions.map((q) => q.label.toLowerCase()));
       const fresh = missing.filter((m) => !known.has(m.toLowerCase()));
@@ -699,19 +701,19 @@ async function submit(app: Application) {
       log(`not submitting ${app.id}: empty required fields: ${missing.join("; ")}`);
       return;
     }
-  if (DRY_RUN) {
+    if (DRY_RUN) {
       await report(app.id, { status: "filled", error: "Test runner: Submit was not pressed (dry run). The filled form stays open in the window.", notes: ["Dry run: Submit skipped"] });
       log(`DRY RUN: not submitting ${app.id} (${app.job!.company})`);
       return;
     }
     const outcome = app.job!.board === "greenhouse" ? await submitGreenhouse(entry.page) : (await submitGeneric(entry.page)) ? "submitted" : "failed";
-    const shot = await entry.page.screenshot({ fullPage: true });
+    const shot = await entry.page.screenshot({ fullPage: true }).catch(() => undefined);
     if (outcome === "code_required") {
-      await report(app.id, { status: "code_required", notes: ["Greenhouse asked for the emailed verification code"], screenshotBase64: shot.toString("base64") });
+      await report(app.id, { status: "code_required", notes: ["Greenhouse asked for the emailed verification code"], screenshotBase64: shot?.toString("base64") });
       log(`code required for ${app.id}, waiting for the user to type it in the app`);
       return;
     }
-    await report(app.id, { status: outcome, notes: ["Submitted by runner after your approval"], screenshotBase64: shot.toString("base64") });
+    await report(app.id, { status: outcome, notes: ["Submitted by runner after your approval"], screenshotBase64: shot?.toString("base64") });
     log(`submitted ${app.id}`);
     await entry.page.close(); live.delete(app.id);
   } catch (e) {
@@ -762,11 +764,11 @@ async function enterCode(app: Application) {
     const ok = await enterGreenhouseCode(entry.page, app.verificationCode!);
     const shot = await entry.page.screenshot({ fullPage: true });
     if (ok) {
-      await report(app.id, { status: "submitted", notes: ["Verification code accepted, application submitted"], screenshotBase64: shot.toString("base64") });
+      await report(app.id, { status: "submitted", notes: ["Verification code accepted, application submitted"], screenshotBase64: shot?.toString("base64") });
       log(`submitted ${app.id} after code`);
       await entry.page.close(); live.delete(app.id);
     } else {
-      await report(app.id, { status: "code_required", error: "Greenhouse did not accept that code. Check the newest email and try again.", notes: ["Code rejected"], screenshotBase64: shot.toString("base64") });
+      await report(app.id, { status: "code_required", error: "Greenhouse did not accept that code. Check the newest email and try again.", notes: ["Code rejected"], screenshotBase64: shot?.toString("base64") });
       log(`code rejected for ${app.id}`);
     }
   } catch (e) {
@@ -777,11 +779,13 @@ async function enterCode(app: Application) {
 async function loop() {
   log(`runner online, polling ${APP_URL}`);
   for (;;) {
+    let pollNow = false;
     try {
       const { work, settings } = (await api("/next")) as { work: Application[]; settings: Settings };
       if (DRY_RUN && !dryRunAnnounced) { dryRunAnnounced = true; log("DRY RUN: forms are filled but never submitted"); }
       SETTINGS = settings;
       for (const app of work) {
+        if (process.env.RUNNER_FIXTURE_URL && (app.id !== "mock" || app.job?.applyUrl !== process.env.RUNNER_FIXTURE_URL)) continue;
         if (inFlight.has(app.id)) continue;
         inFlight.add(app.id);
         try {
@@ -789,14 +793,14 @@ async function loop() {
             // Approved again while its form is open (the resume or answers changed): start over with a fresh form.
             const stale = live.get(app.id);
             if (stale) { await stale.page.close().catch(() => {}); live.delete(app.id); log(`refilling ${app.id}: the application changed after it was filled`); }
-            await fill(app);
+            if (await fill(app)) { pollNow = true; break; }
           }
           else if (app.status === "submit_requested") { await paceSubmit(app.job!.applyUrl); await submit(app); lastSubmitAt = Date.now(); }
           else if (app.status === "code_required" && app.verificationCode) await enterCode(app);
         } finally { inFlight.delete(app.id); }
       }
     } catch (e) { log("poll error:", (e as Error).message); }
-    await new Promise((r) => setTimeout(r, POLL_MS));
+    if (!pollNow) await new Promise((r) => setTimeout(r, POLL_MS));
   }
 }
 loop();

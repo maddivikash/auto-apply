@@ -28,7 +28,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // A new account (or one whose profile was removed) sees the first step here, instead of being bounced to Profile.
   if (!profile && apps.length === 0) return (
     <div className="space-y-8">
-      <PageHeader title="Applications" description="Paste a job link and Lazy Apply prepares the whole application for your review." />
+      <PageHeader title="Applications" description="Upload your resume to find matching jobs and start your first application." />
       <EmptyState icon={<Upload size={26} />} title="Start with your resume"
         body="Upload the resume you already have. It becomes your profile: every tailored resume and every form answer is written only from it. Then paste a job link here, or pick roles on Discover."
         primary={{ href: "/profile?welcome=1#import", label: "Upload your resume" }} secondary={{ href: "/discover", label: "Browse roles first" }} />
@@ -51,8 +51,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-8">
       <AutoRefresh seconds={s.inProgress || s.awaitingSubmit ? 5 : 20} />
-      <PageHeader title="Applications" description={apps.length ? "Newest first. Open one to review the resume, answer what is open, and approve." : "Paste a job link and Lazy Apply prepares the whole application for your review."} />
+      <PageHeader title="Applications" description={apps.length ? "Newest first. Open one to review the resume, answer what is open, and approve." : "Choose a job matched to your resume or paste a posting below."} />
 
+      {profile && !apps.length && (
+        <Link href="/discover" className="panel flex flex-wrap items-center justify-between gap-3 p-5">
+          <div><h2 className="font-semibold">Jobs matched to your resume</h2>
+            <p className="mt-1 text-sm text-muted">See jobs ranked by your roles and skills.</p></div>
+          <span className="btn-primary">See my matches →</span>
+        </Link>
+      )}
       {profile ? (
         <section className="relative">
           <div className="glow pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 opacity-60" aria-hidden />

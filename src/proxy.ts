@@ -13,7 +13,7 @@ const CANONICAL = "lazyapply.online";
 const OLD_HOSTS = new Set(["www.lazyapply.online", "auto-apply-app.vercel.app", "auto-apply-vikash.vercel.app", "auto-apply-lemon.vercel.app", "auto-apply-vikashmaddi-2075s-projects.vercel.app"]);
 const isMachine = createRouteMatcher(["/api(.*)", "/mcp(.*)", "/.well-known(.*)", "/openapi.json"]);
 
-export default clerkMiddleware(async (auth, req) => {
+export default preview ? () => NextResponse.next() : clerkMiddleware(async (auth, req) => {
   if (OLD_HOSTS.has(req.nextUrl.hostname) && !isMachine(req) && (req.method === "GET" || req.method === "HEAD")) {
     const to = new URL(req.nextUrl.pathname + req.nextUrl.search, `https://${CANONICAL}`);
     return NextResponse.redirect(to, 308);
@@ -23,5 +23,5 @@ export default clerkMiddleware(async (auth, req) => {
 }, { signInUrl: "/sign-in", signUpUrl: "/sign-up" });
 
 export const config = {
-  matcher: ["/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|webm|mp4)).*)", "/(api|trpc)(.*)"]
+  matcher: ["/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|tgz|webmanifest|webm|mp4)).*)", "/(api|trpc)(.*)"]
 };
