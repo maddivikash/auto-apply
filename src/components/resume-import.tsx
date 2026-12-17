@@ -48,7 +48,7 @@ function ImportProgress({ stage, detail }: Progress) {
   );
 }
 
-export function ResumeImport({ children, className, onBusy }: { children: ReactNode; className: string; onBusy?: (busy: boolean) => void }) {
+export function ResumeImport({ children, className, onBusy, onSaved }: { onSaved?: () => void; children: ReactNode; className: string; onBusy?: (busy: boolean) => void }) {
   const [progress, setProgress] = useState<Progress>();
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,6 +78,8 @@ export function ResumeImport({ children, className, onBusy }: { children: ReactN
           const next: Progress = JSON.parse(line);
           if (next.stage === "error") throw new Error(next.detail);
           if (next.stage === "saved") {
+            onSaved?.();
+            onBusy?.(false);
             setProgress(next);
             return;
           }
@@ -93,18 +95,19 @@ export function ResumeImport({ children, className, onBusy }: { children: ReactN
   }
   if (progress?.stage === "saved") return (
     <form action={setSearchCountryAction} className="mt-5 grid gap-3">
+      {!onSaved && <h2 className="text-xl font-semibold tracking-tight">Select your country to see relevant job matches</h2>}
       <input type="hidden" name="from" value="resume" />
       <div className="rounded-lg bg-go-soft px-4 py-3 text-sm text-go" role="status">
         <div className="flex items-center gap-2 font-semibold"><Check size={16} /> Profile saved</div>
         <p className="mt-1">{progress.detail}</p>
       </div>
-      <label className="text-sm font-medium">Where do you want to work?
+      <label className="text-sm font-medium">Country
         <select required name="country" defaultValue="" className="field mt-2 h-11 w-full">
           <option disabled value="">Select a country</option>
           {countries.map(country => <option key={country} value={country}>{country}</option>)}
         </select>
       </label>
-      <p className="text-xs leading-5 text-muted">We’ll look for jobs in this country and worldwide remote roles. Your work authorization answers stay unchanged.</p>
+      <p className="text-xs leading-5 text-muted">We’ll match your resume with jobs in your selected country and remote roles open worldwide.</p>
       <SubmitButton pending="Finding your best matches…">Show my top matches</SubmitButton>
       <a href="/profile" className="btn-quiet">Review profile instead</a>
     </form>
