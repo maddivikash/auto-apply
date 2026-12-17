@@ -36,7 +36,7 @@ const unescapeEntities = (s: string) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
 // Greenhouse returns the description HTML-escaped, so decode once before stripping tags.
-const stripHtml = (raw: string) =>
+export const stripHtml = (raw: string) =>
   (raw.includes("&lt;") && !raw.includes("<") ? unescapeEntities(raw) : raw)
     .replace(/<style[\s\S]*?<\/style>/gi, "")
     .replace(/<\/(p|div|li|h\d|br|tr)>/gi, "\n")

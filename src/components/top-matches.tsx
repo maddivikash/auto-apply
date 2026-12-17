@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ExternalLink } from "lucide-react";
 
-type Match = { title: string; company: string; location: string; url: string; percent: number };
+type Match = { title: string; company: string; location: string; url: string; percent: number; hits: string[] };
 export function TopMatches({ jobs, enqueue }: {
   jobs: Match[];
   enqueue: (urls: string[], auto: boolean) => Promise<{ selected: string[]; setup: boolean; count: number } | null>;
@@ -61,13 +61,14 @@ export function TopMatches({ jobs, enqueue }: {
       aria-labelledby="matches-title" className="m-auto max-h-[92dvh] w-[min(620px,94vw)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-fg shadow-xl backdrop:bg-black/40 sm:p-7">
       <div className="flex items-center gap-1.5 text-sm font-medium text-go"><Check size={16} /> Profile saved</div>
       <h2 className="mt-2 text-2xl font-semibold tracking-tight" id="matches-title">Your top job matches</h2>
-      <p className="mt-2 text-sm leading-5 text-muted">Scores compare job titles with your roles and skills. Auto apply authorizes your runner to tailor, fill and submit each selected application. Missing answers pause it for review.</p>
+      <p className="mt-2 text-sm leading-5 text-muted">Scores compare your experience and skills with each posting. Auto apply authorizes your runner to tailor, fill and submit each selected application. Missing answers pause it for review.</p>
       <SubmissionSwitch />
       <ul className="my-4 divide-y divide-line border-y border-line">
         {jobs.map(job => (
           <li key={job.url} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="min-w-0 flex-1 basis-48">
-              <span className="text-xs font-semibold tabular-nums text-go">{job.percent}% title match</span>
+              <span className="text-xs font-semibold tabular-nums text-go">{job.percent}% match</span>
+              <span className="ml-2 text-xs text-muted">{job.hits?.join(" · ")}</span>
               <a className="mt-1 block break-words font-semibold hover:underline" href={job.url} target="_blank" rel="noreferrer">{job.title} <ExternalLink size={13} className="inline" /></a>
               <p className="mt-1 text-sm text-muted">{[job.company, job.location].filter(Boolean).join(" · ")}</p>
             </div>

@@ -3,15 +3,16 @@
  * started from 134 boards verified live on 19 Sep 2026; users add their own by pasting a careers URL.
  * Listings come from each board's public JSON API and are cached for six hours per board.
  */
-import { resumeScorer } from "./resume-score";
+import { stripHtml } from "./fetch";
+import { descriptionSkills, resumeScorer } from "./resume-score";
 import type { Profile } from "../profile/types";
-import { countryOf } from "../defaults";
+import { countryOf, singleJobCountry } from "../defaults";
 import { after } from "next/server";
 import { getDoc, putDoc } from "../docs";
 import type { Board } from "./fetch";
 
 export type Company = { board: Board; token: string; name: string };
-export type Listing = { board: Board; company: string; token: string; id: string; title: string; location: string; remote: boolean; url: string; postedAt?: string };
+export type Listing = { board: Board; company: string; token: string; id: string; title: string; location: string; remote: boolean; url: string; postedAt?: string; skills?: string[] };
 
 const gh = (t: string, n?: string): Company => ({ board: "greenhouse", token: t, name: n || pretty(t) });
 const ab = (t: string, n?: string): Company => ({ board: "ashby", token: t, name: n || pretty(t) });
@@ -67,21 +68,21 @@ async function fetchJson(url: string): Promise<unknown> {
 async function fetchBoard(c: Company): Promise<Listing[]> {
   const base = { board: c.board, company: c.name, token: c.token };
   if (c.board === "greenhouse") {
-    const d = (await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${c.token}/jobs`)) as { jobs?: { id: number; title: string; location?: { name: string }; absolute_url: string; updated_at?: string }[] };
-    return (d.jobs || []).map((j) => ({ ...base, id: String(j.id), title: j.title, location: j.location?.name || "", remote: /remote/i.test(j.location?.name || ""), url: j.absolute_url, postedAt: j.updated_at }));
+    const d = (await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${c.token}/jobs?content=true`)) as { jobs?: { id: number; title: string; location?: { name: string }; absolute_url: string; content?: string; first_published?: string; updated_at?: string }[] };
+    return (d.jobs || []).map((j) => ({ ...base, id: String(j.id), title: j.title, location: j.location?.name || "", remote: /remote/i.test(j.location?.name || ""), url: j.absolute_url, skills: descriptionSkills(stripHtml(j.content || ""), c.name), postedAt: j.first_published || j.updated_at }));
   }
   if (c.board === "ashby") {
-    const d = (await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${c.token}`)) as { jobs?: { id: string; title: string; location?: string; isRemote?: boolean; jobUrl: string; publishedAt?: string }[] };
-    return (d.jobs || []).map((j) => ({ ...base, id: j.id, title: j.title, location: j.location || "", remote: !!j.isRemote || /remote/i.test(j.location || ""), url: j.jobUrl, postedAt: j.publishedAt }));
+    const d = (await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${c.token}`)) as { jobs?: { id: string; title: string; location?: string; isRemote?: boolean; jobUrl: string; descriptionPlain?: string; publishedAt?: string }[] };
+    return (d.jobs || []).map((j) => ({ ...base, id: j.id, title: j.title, location: j.location || "", remote: !!j.isRemote || /remote/i.test(j.location || ""), url: j.jobUrl, skills: descriptionSkills(j.descriptionPlain || "", c.name), postedAt: j.publishedAt }));
   }
-  const d = (await fetchJson(`https://api.lever.co/v0/postings/${c.token}?mode=json`)) as { id: string; text: string; categories?: { location?: string; allLocations?: string[] }; hostedUrl: string; createdAt?: number; workplaceType?: string }[];
-  return (Array.isArray(d) ? d : []).map((j) => ({ ...base, id: j.id, title: j.text, location: j.categories?.location || j.categories?.allLocations?.join(", ") || "", remote: j.workplaceType === "remote" || /remote/i.test(j.categories?.location || ""), url: j.hostedUrl, postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined }));
+  const d = (await fetchJson(`https://api.lever.co/v0/postings/${c.token}?mode=json`)) as { id: string; text: string; categories?: { location?: string; allLocations?: string[] }; hostedUrl: string; descriptionPlain?: string; lists?: {content:string}[]; createdAt?: number; workplaceType?: string }[];
+  return (Array.isArray(d) ? d : []).map((j) => ({ ...base, id: j.id, title: j.text, location: j.categories?.location || j.categories?.allLocations?.join(", ") || "", remote: j.workplaceType === "remote" || /remote/i.test(j.categories?.location || ""), url: j.hostedUrl, skills: descriptionSkills([j.descriptionPlain, ...(j.lists || []).map(l => stripHtml(l.content || ""))].join("\n"), c.name), postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined }));
 }
 
 export async function boardListings(c: Company, force = false, serveStale = false): Promise<Listing[]> {
   const key = `cache/boards/${c.board}/${c.token.toLowerCase()}.json`;
   const cached = force ? null : await getDoc<Cached>(key);
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.listings;
+  if (cached && cached.listings.every(l => l.skills !== undefined) && Date.now() - cached.at < TTL_MS) return cached.listings;
   const refresh = async () => {
     try {
       const listings = await fetchBoard(c);
@@ -99,7 +100,7 @@ export async function boardListings(c: Company, force = false, serveStale = fals
 async function fanOut(companies: Company[], force: boolean, serveStale = false): Promise<Listing[]> {
   const out: Listing[] = []; let i = 0;
   const worker = async () => { while (i < companies.length) { const c = companies[i++]; out.push(...(await boardListings(c, force, serveStale))); } };
-  await Promise.all(Array.from({ length: 12 }, worker));
+  await Promise.all(Array.from({ length: 5 }, worker));
   return out;
 }
 
@@ -107,7 +108,7 @@ async function fanOut(companies: Company[], force: boolean, serveStale = false):
 // documents (and in memory on a warm instance) instead of 130+ reads. A stale copy is served at once
 // and refreshed in the background; only the very first visit waits for the boards.
 const ALL_KEY = "cache/boards/_catalog";
-const CHUNK = 3000;
+const CHUNK = 1600;
 let memo: Cached | null = null;
 let refreshing: Promise<Cached> | null = null;
 
@@ -140,7 +141,7 @@ async function catalogListings(force: boolean): Promise<Listing[]> {
   if (force) return (await refreshCatalog(true)).listings;
   memo ??= await readCatalog();
   if (!memo) return (await refreshCatalog()).listings;
-  if (Date.now() - memo.at >= TTL_MS) after(() => refreshCatalog().then(() => undefined));
+  if (Date.now() - memo.at >= TTL_MS || (memo.listings.length && memo.listings.every(l => l.skills === undefined))) after(() => refreshCatalog().then(() => undefined));
   return memo.listings;
 }
 
@@ -173,11 +174,20 @@ export function fieldsOf(title: string): JobField[] {
   return JOB_FIELDS.filter((f) => f.match.test(title) && !(f.id === "management" && /^\s*(senior |sr\.? |lead |principal |associate |group )?product manager\b/i.test(title))).map((f) => f.id);
 }
 
-export type SearchOptions = { searchCountry?: string; profile?: Profile | null; query: string; location?: string; limit?: number; boards?: Board[]; field?: JobField };
+export type SearchOptions = { strictCountry?: boolean; searchCountry?: string; profile?: Profile | null; query: string; location?: string; limit?: number; boards?: Board[]; field?: JobField };
+
+export function recentListings(listings: Listing[], posted: "7" | "30" | "90" | "all", now = Date.now()) {
+  if (posted === "all") return listings;
+  const since = now - Number(posted) * 86400000;
+  return listings.filter(l => {
+    const postedAt = Date.parse(l.postedAt || "");
+    return postedAt >= since && postedAt <= now;
+  });
+}
 
 export function rankListings(listings: Listing[], opts: SearchOptions) {
   const match = opts.profile ? resumeScorer(opts.profile) : undefined;
-  const q = words(opts.query || "").filter((w) => !["engineer", "software", "developer", "senior", "and", "or"].includes(w));
+  const q = words(opts.query || "").filter((w) => !["and", "or"].includes(w));
   const loc = (opts.location || "").trim();
   const wantsRemote = /remote|anywhere/i.test(loc);
   const wantsIndia = INDIA.test(loc) || /india/i.test(loc);
@@ -198,8 +208,8 @@ export function rankListings(listings: Listing[], opts: SearchOptions) {
       const place = l.location.trim().toLowerCase();
       const target = opts.searchCountry.toLowerCase();
       const local = place.split(/[,;|/()]+|\s+[-–]\s+/).some(part => part.trim() === target) ||
-        countryOf(l.location)?.toLowerCase() === target || (target === "united states" && place === "us");
-      const worldwide = isRemote && /^(remote|global|worldwide|anywhere|remote [-–·] worldwide|remote \(worldwide\))$/.test(place);
+        (opts.strictCountry ? singleJobCountry(l.location) : countryOf(l.location))?.toLowerCase() === target || (target === "united states" && place === "us");
+      const worldwide = !opts.strictCountry && isRemote && /^(remote|global|worldwide|anywhere|remote [-–·] worldwide|remote \(worldwide\))$/.test(place);
       if (!local && !worldwide) return null;
       score += local ? 3 : 1;
     } else if (loc) {
@@ -212,9 +222,9 @@ export function rankListings(listings: Listing[], opts: SearchOptions) {
     }
     if (l.postedAt) { const days = (Date.now() - new Date(l.postedAt).getTime()) / 86400000; if (days < 14) score += 1; }
     if (opts.boards?.length && !opts.boards.includes(l.board)) return null;
-    return { ...l, score, fit: match?.(l.title) };
+    return { ...l, score, fit: match?.(l.title, l.skills) };
   }).filter(x => x !== null);
-  return scored.sort((a, b) => (b.fit?.percent ?? 0) - (a.fit?.percent ?? 0) || b.score - a.score || (b.postedAt || "").localeCompare(a.postedAt || "")).slice(0, opts.limit ?? 50);
+  return scored.sort((a, b) => (b.fit?.rank ?? 0) - (a.fit?.rank ?? 0) || b.score - a.score || (b.postedAt || "").localeCompare(a.postedAt || "")).slice(0, opts.limit ?? 50);
 }
 
 export async function searchJobs(userId: string | undefined, opts: SearchOptions) {

@@ -11,7 +11,7 @@ import { requireUserId } from "@/lib/auth";
 import { getProfile, getSettings, saveSettings } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
 import { withProfileFallback } from "@/lib/apply/answers";
-import { allCompanies, allListings, rankListings, fieldsOf, JOB_FIELDS, type JobField } from "@/lib/jobs/boards";
+import { allCompanies, allListings, recentListings, rankListings, fieldsOf, JOB_FIELDS, type JobField } from "@/lib/jobs/boards";
 import type { Board } from "@/lib/jobs/fetch";
 import { addCompanyAction, setSearchCountryAction } from "../../actions";
 import { PageHeader } from "@/components/page-header";
@@ -22,8 +22,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const BOARDS: Board[] = ["greenhouse", "ashby", "lever"];
-/** Earliest posting time for the "posted within" filter; 0 means any time. */
-const cutoff = (posted: string) => (posted === "all" ? 0 : Date.now() - Number(posted) * 86400000);
 const PAGE_SIZE = 20;
 const BOARD_NAME: Record<Board, string> = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever" };
 
@@ -42,9 +40,9 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const rawCountry = known.searchCountry || known.workAuthorizedCountries.split(",")[0].trim();
   const country = rawCountry ? rawCountry.charAt(0).toUpperCase() + rawCountry.slice(1) : "";
   const needsCountry = !country && !sp.location;
-  const defaultLocation = known.searchCountry || (country ? `${country}, Remote` : "");
+  const defaultLocation = country;
   const location = sp.location ?? defaultLocation;
-  // Anything different from what a fresh visit shows: no words, the home country plus Remote, all fields and boards, 30 days, best match.
+  // Anything different from what a fresh visit shows: no words, the selected country, all fields and boards, 30 days, best match.
   const defaultQ = "";
   const filtered = !!field || q !== defaultQ || location !== defaultLocation || (sp.posted ?? "30") !== "30" || sp.sort === "newest" || !!sp.board;
   const boards = (sp.board || "").split(",").filter((b): b is Board => BOARDS.includes(b as Board));
@@ -52,18 +50,19 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   // Posted within: last 30 days unless chosen otherwise. Roles without a date only show under "Any time".
   const posted = (["7", "30", "90", "all"] as const).find((x) => x === sp.posted) ?? "30";
   const sort = sp.sort === "newest" ? "newest" : "match";
-  const since = cutoff(posted);
-  const recent = since ? listings.filter((l) => l.postedAt && new Date(l.postedAt).getTime() >= since) : listings;
-  let ranked = rankListings(recent, { profile, searchCountry: location === known.searchCountry ? known.searchCountry : undefined, query: q, location, limit: sort === "newest" ? recent.length : 200, boards: boards.length ? boards : undefined, field });
+  const recent = recentListings(listings, posted);
+  const countryFilter = location.replace(/,\s*remote$/i, "").trim();
+  const selected = country && countryFilter.toLowerCase() === country.toLowerCase() ? country : undefined;
+  let ranked = rankListings(recent, { profile, searchCountry: selected, strictCountry: true, query: q, location, limit: recent.length, boards: boards.length ? boards : undefined, field });
   // By time, not by text: boards write dates with different time-zone offsets.
-  if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0)).slice(0, 200);
+  if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0));
   const welcome = !!profile && sp.from === "resume";
   const seen = new Set(welcome ? (await listApplications(uid)).map(a => a.url) : []);
   const top = [];
   if (welcome) for (const job of ranked) {
-    if (!job.fit?.percent || seen.has(job.url)) continue;
+    if (!job.fit?.recommend || job.fit.percent === null || seen.has(job.url)) continue;
     seen.add(job.url);
-    top.push({ title: job.title, company: job.company, location: job.location, url: job.url, percent: job.fit.percent });
+    top.push({ title: job.title, company: job.company, location: job.location, url: job.url, percent: job.fit.percent, hits: job.fit.hits.slice(0,3) });
     if (top.length === 3) break;
   }
   // The server action captures the exact offers shown, never an arbitrary posting from the client.
@@ -95,11 +94,11 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     <FilterProvider>
     {top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} />}
     <div className="space-y-8">
-      <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Browse jobs"} description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Updated every six hours. Browse and apply manually for free.`} />
+      <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Browse jobs"} description={`${ranked.length.toLocaleString()} open roles${selected ? " in " + selected : ""} across ${new Set(ranked.map(l => l.company)).size} companies. Updated every six hours. Browse and apply manually for free.`} />
 
       {profile && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-go-soft px-5 py-4">
         <div><h2 className="font-semibold">{sp.from === "resume" ? "Profile saved. Here are your matches." : "Your resume matches"}</h2>
-        <p className="mt-1 text-sm text-muted">Scores show how closely job titles match your roles and skills. Check the posting for full requirements.</p></div>
+        <p className="mt-1 text-sm text-muted">Scores compare your closest past role, seniority and skills with the posting. Title only means there isn’t enough detail to score.</p></div>
         <Link className="btn-ghost h-9" href="/profile">Review profile</Link>
       </div>}
       {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Auto apply, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
@@ -121,7 +120,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
           {JOB_FIELDS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
         <input name="q" defaultValue={q} placeholder="Title words: AI agents, platform, growth" className="field mono h-11 flex-1 text-[13.5px]" aria-label="Title words" />
-        <input name="location" defaultValue={location} placeholder="City" className="field mono h-11 md:w-64 text-[13.5px]" aria-label="City" />
+        <input name="location" defaultValue={location} placeholder="Country or city" className="field mono h-11 md:w-64 text-[13.5px]" aria-label="Country or city" />
         {boards.length > 0 && <input type="hidden" name="board" value={boards.join(",")} />}
         <button className="btn-primary h-11 px-5">Search</button>
         </div>
@@ -150,7 +149,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
 
       <PendingRegion>
       <section className="panel overflow-hidden">
-        <div className="panel-head"><h2 className="text-[15px] font-semibold">{sort === "newest" ? "Newest first" : needsCountry ? "Matches everywhere" : "Best matches"}{posted !== "all" ? <span className="ml-2 text-[12.5px] font-normal text-muted">posted in the last {posted === "7" ? "7 days" : posted === "30" ? "30 days" : "3 months"}</span> : null}</h2><div className="flex flex-wrap items-center gap-4"><span className="meta">{ranked.length ? `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + results.length} of ${ranked.length}${ranked.length >= 200 ? "+" : ""}` : "0"}{needsCountry ? ", set a country above to rank by place" : ""}</span>{profile && results.length > 0 && <SubmissionSwitch />}</div></div>
+        <div className="panel-head"><h2 className="text-[15px] font-semibold">{sort === "newest" ? "Newest first" : needsCountry ? "Matches everywhere" : "Best matches"}{posted !== "all" ? <span className="ml-2 text-[12.5px] font-normal text-muted">posted in the last {posted === "7" ? "7 days" : posted === "30" ? "30 days" : "3 months"}</span> : null}</h2><div className="flex flex-wrap items-center gap-4"><span className="meta">{ranked.length ? `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + results.length} of ${ranked.length}` : "0"}{needsCountry ? ", set a country above to rank by place" : ""}</span>{profile && results.length > 0 && <SubmissionSwitch />}</div></div>
         {results.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-surface-2 text-accent"><SearchX size={22} /></span>
@@ -164,10 +163,14 @@ export default async function Discover({ searchParams }: { searchParams: Promise
               <li key={`${l.board}/${l.token}/${l.id}`} className="grid gap-3 px-5 py-3.5 md:grid-cols-[1fr_auto_auto] md:items-center md:gap-5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
-                    {l.fit && <span className="rounded-full bg-go-soft px-2.5 py-1 text-xs font-semibold tabular-nums text-go">{l.fit.percent}% title match</span>}
+                    {l.fit && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${(l.fit.percent ?? 0) >= 70 ? "bg-go-soft text-go" : "bg-surface-2 text-muted"}`}>{l.fit.percent === null ? "Title only" : `${l.fit.percent}% match`}</span>}
                     {l.company}, {l.title}
                   </div>
-                  {!!l.fit?.hits.length && <p className="mt-1 text-xs text-muted">Matched on {l.fit.hits.slice(0, 5).join(" · ")}</p>}
+                  {l.fit && <p className="mt-1 text-xs text-muted">{[
+                    l.fit.closest && "Closest role: " + l.fit.closest,
+                    l.fit.hits.length ? "Matched: " + l.fit.hits.slice(0, 4).join(", ") : "",
+                    l.fit.missing.length ? "Not found on resume: " + l.fit.missing.slice(0, 3).join(", ") : ""
+                  ].filter(Boolean).join(" · ")}</p>}
                   <div className="meta mt-1 flex flex-wrap items-center gap-x-3"><span className="truncate">{l.location || (l.remote ? "Remote" : "Location not listed")}</span><span>{BOARD_NAME[l.board]}</span>{fieldsOf(l.title).map((f) => <span key={f} className={f === field ? "text-accent" : ""}>{JOB_FIELDS.find((x) => x.id === f)!.label}</span>)}{l.postedAt && <span>{new Date(l.postedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}</div>
                 </div>
                 <a href={l.url} target="_blank" rel="noreferrer" className="btn-quiet h-8 text-[12.5px]"><ExternalLink size={13} /> Apply manually</a>
