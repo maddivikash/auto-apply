@@ -1,3 +1,7 @@
+import { cookies } from "next/headers";
+import { SubmissionMode } from "@/components/submission-mode";
+import { hasPro } from "@/lib/docs";
+import { accountPlans } from "@/lib/billing";
 import { ResumeWelcome } from "@/components/resume-welcome";
 import { RunnerPrompt } from "@/components/runner-prompt";
 import { waitState } from "@/lib/runner-wait";
@@ -9,10 +13,10 @@ import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import { Bell, Bot, CheckCircle2, LayoutList, LayoutTemplate, ListChecks, Plug, Search, UserRound } from "lucide-react";
 import { userId } from "@/lib/auth";
-import { getProfile, getSettings, listApplications, listNotifications } from "@/lib/store";
-import { FREE_APPLICATIONS, PLANS } from "@/lib/plans";
-import { PlanOffer } from "@/components/plan-offer";
-import { dismissPlanOfferAction } from "../actions";
+import { getProfile, getSettings, listNotifications } from "@/lib/store";
+
+import { PlanOffer, PlanBadge } from "@/components/plan-offer";
+
 import { NavLink } from "@/components/nav-link";
 import { Brand } from "@/components/brand";
 import { HideOn } from "@/components/hide-on";
@@ -27,16 +31,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   after(() => scrubSamplePhone(uid).catch((e) => console.error("phone scrub failed", e)));
   const preview = process.env.NODE_ENV !== "production" && !!process.env.DEV_FAKE_USER;
   const account = preview ? <span className="h-7 w-7 rounded-full bg-surface-2" /> : <UserButton appearance={{ elements: { avatarBox: "h-7 w-7" } }} />;
+  const pro = await hasPro(uid);
+  const brand = <div className="flex items-center gap-2">
+    <Link href="/dashboard"><Brand /></Link>
+    <PlanBadge pro={pro} />
+  </div>;
   return (
     <ClerkShell>
+    <SubmissionMode initial={(await cookies()).get("submissionMode")?.value !== "review"}>
     <div className="relative flex min-h-screen bg-bg animate-[fade-in_0.35s_ease-out_both]">
       <Suspense fallback={null}><RunnerGate uid={uid} /></Suspense>
-      <Suspense fallback={null}><PlanOfferGate uid={uid} /></Suspense>
+      <PlanOffer plans={accountPlans(uid)} />
       <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-line bg-bg px-4 py-5 md:flex">
-        <Link href="/dashboard" className="w-fit px-1.5 py-1"><Brand /></Link>
+        {brand}
         <nav className="mt-7 flex flex-col gap-0.5">
           <NavLink href="/dashboard" icon={<LayoutList size={16} />}>Applications</NavLink>
-          <NavLink href="/discover" icon={<Search size={16} />}>Discover</NavLink>
+          <NavLink href="/discover" icon={<Search size={16} />}>Browse jobs</NavLink>
           <NavLink href="/applied" icon={<CheckCircle2 size={16} />}>Applied</NavLink>
           <NavLink href="/templates" icon={<LayoutTemplate size={16} />}>Templates</NavLink>
           <Suspense fallback={<NavLink href="/notifications" icon={<Bell size={16} />}>Notifications</NavLink>}><NotificationsLink uid={uid} /></Suspense>
@@ -49,14 +59,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mt-auto flex items-center gap-3 rounded-[var(--radius-ctl)] px-2 py-2 text-[13px] text-muted">{account}<span>Account</span></div>
       </aside>
       <div className="relative min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
-          <Link href="/dashboard"><Brand /></Link>
+        <header className="sticky top-0 z-10 flex flex-wrap gap-2 items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
+          {brand}
           <nav className="flex items-center gap-4 text-[13px]"><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/answers" className="text-muted">Answers</Link>{account}</nav>
         </header>
         <Suspense fallback={null}><ResumeBanner uid={uid} /></Suspense>
         <main className="relative mx-auto max-w-[1280px] px-5 py-8 md:px-8 md:py-10">{children}</main>
       </div>
     </div>
+    </SubmissionMode>
     </ClerkShell>
   );
 }
@@ -91,18 +102,6 @@ async function ResumeBanner({ uid }: { uid: string }) {
     </HideOn>
     </>
   );
-}
-
-/**
- * The paid plan is offered only after the free applications have actually gone out. Streams in, so it
- * never delays the page; the full application list is read only once the offer is still unseen.
- */
-async function PlanOfferGate({ uid }: { uid: string }) {
-  const settings = await getSettings(uid);
-  if (settings?.planOfferSeenAt) return null;
-  const apps = await listApplications(uid);
-  if (apps.filter((a) => a.status === "submitted").length < FREE_APPLICATIONS) return null;
-  return <PlanOffer plans={PLANS} dismiss={dismissPlanOfferAction} />;
 }
 
 async function RunnerGate({ uid }: { uid: string }) {

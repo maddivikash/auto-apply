@@ -8,7 +8,7 @@
  */
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { getApplication, saveApplication, deleteApplication, listApplications, getProfile, saveProfile, getSettings, saveSettings, type Application, type ApplicationStatus } from "../store";
+import { getApplication, queueApplications, saveApplication, deleteApplication, listApplications, getProfile, saveProfile, getSettings, saveSettings, type Application, type ApplicationStatus } from "../store";
 import { Profile, Settings } from "../profile/types";
 import { scheduleProcessing } from "../apply/schedule";
 import { refreshAnswers, withProfileFallback } from "../apply/answers";
@@ -100,7 +100,7 @@ export async function createApplication(userId: string, url: string) {
   const id = nanoid(10);
   const now = new Date().toISOString();
   const app: Application = { id, userId, url: url.trim(), createdAt: now, updatedAt: now, status: "queued", questions: [] };
-  await saveApplication(app);
+  if (!(await queueApplications(userId, [app]))) throw new ApiError(402, "Application limit reached. Get Pro at https://lazyapply.online/dashboard");
   scheduleProcessing(userId, id);
   return summarize(app);
 }

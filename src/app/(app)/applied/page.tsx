@@ -20,7 +20,7 @@ export default async function Applied() {
       <PageHeader title="Applied" description={apps.length ? `${apps.length} application${apps.length > 1 ? "s" : ""} submitted to ${companies.size} compan${companies.size > 1 ? "ies" : "y"}.` : "Everything you have sent, one line per company."} />
       {apps.length === 0 && (
         <EmptyState icon={<CheckCircle2 size={26} />} title={s.total ? "Nothing submitted yet" : "Your first submission lands here"}
-          body={s.total ? "An application moves here after submission. These are on their way:" : "Prepare an application from Discover or by pasting a job link. Once submitted, it is listed here with the date and the resume you sent."}
+          body={s.total ? "An application moves here after submission. These are on their way:" : "Search for jobs or paste a job link to prepare an application. Once submitted, it is listed here with the date and the resume you sent."}
           steps={[
             { label: "Waiting for your Submit", count: s.awaitingSubmit, href: "/dashboard", tone: "signal" },
             { label: "Ready to approve", count: s.readyToApprove, href: "/dashboard", tone: "go" },

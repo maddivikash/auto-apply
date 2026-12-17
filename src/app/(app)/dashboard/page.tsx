@@ -30,7 +30,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="space-y-8">
       <PageHeader title="Applications" description="Upload your resume to find matching jobs and start your first application." />
       <EmptyState icon={<Upload size={26} />} title="Start with your resume"
-        body="Upload the resume you already have. It becomes your profile: every tailored resume and every form answer is written only from it. Then paste a job link here, or pick roles on Discover."
+        body="Upload the resume you already have. It becomes your profile: every tailored resume and every form answer is written only from it. Then paste a job link here, or search for jobs."
         primary={{ href: "/profile?welcome=1#import", label: "Upload your resume" }} secondary={{ href: "/discover", label: "Browse roles first" }} />
     </div>
   );

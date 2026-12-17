@@ -1,6 +1,7 @@
+import { SubmissionSwitch } from "@/components/submission-mode";
 import { ApplicationForm } from "@/components/application-form";
 import { TopMatches } from "@/components/top-matches";
-import { listApplications, saveApplication } from "@/lib/store";
+import { listApplications, queueApplications } from "@/lib/store";
 import { scheduleProcessing } from "@/lib/apply/schedule";
 import { nanoid } from "nanoid";
 import Link from "next/link";
@@ -66,20 +67,20 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   }
   // The server action captures the exact offers shown, never an arbitrary posting from the client.
   const offered = top.map(job => job.url);
-  async function enqueue(urls: string[]) {
+  async function enqueue(urls: string[], auto: boolean) {
     "use server";
     const userId = await requireUserId();
     if (userId !== uid || !Array.isArray(urls) || !urls.length || urls.length > 3 ||
         !urls.every(url => offered.includes(url)) || !(await getProfile(userId))) throw new Error("Invalid selection");
     const existing = new Set((await listApplications(userId)).map(a => a.url));
     const selected = [...new Set(urls)];
-    for (const url of selected) {
-      if (existing.has(url)) continue;
+    const apps = selected.filter(url => !existing.has(url)).map(url => {
       const id = nanoid(10);
       const now = new Date().toISOString();
-      await saveApplication({ id, userId, url, createdAt: now, updatedAt: now, status: "queued", questions: [], autoAfterPrep: true });
-      scheduleProcessing(userId, id);
-    }
+      return { id, userId, url, createdAt: now, updatedAt: now, status: "queued" as const, questions: [], autoAfterPrep: auto === true };
+    });
+    if (!(await queueApplications(userId, apps))) return null;
+    for (const app of apps) scheduleProcessing(userId, app.id);
     return selected;
   }
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
@@ -93,7 +94,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     <FilterProvider>
     {top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} connected={!!settings?.runnerToken} />}
     <div className="space-y-8">
-      <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Discover"} description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Refreshed every six hours and completely free. Anything here can be prepared with one click.`} />
+      <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Browse jobs"} description={`${listings.length.toLocaleString()} open roles across ${companies.length} companies that hire through Greenhouse, Ashby or Lever. Updated every six hours. Browse and apply manually for free.`} />
 
       {profile && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-go-soft px-5 py-4">
         <div><h2 className="font-semibold">{sp.from === "resume" ? "Profile saved. Here are your matches." : "Your resume matches"}</h2>
@@ -148,7 +149,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
 
       <PendingRegion>
       <section className="panel overflow-hidden">
-        <div className="panel-head"><h2 className="text-[15px] font-semibold">{sort === "newest" ? "Newest first" : needsCountry ? "Matches everywhere" : "Best matches"}{posted !== "all" ? <span className="ml-2 text-[12.5px] font-normal text-muted">posted in the last {posted === "7" ? "7 days" : posted === "30" ? "30 days" : "3 months"}</span> : null}</h2><span className="meta">{ranked.length ? `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + results.length} of ${ranked.length}${ranked.length >= 200 ? "+" : ""}` : "0"}{needsCountry ? ", set a country above to rank by place" : ""}</span></div>
+        <div className="panel-head"><h2 className="text-[15px] font-semibold">{sort === "newest" ? "Newest first" : needsCountry ? "Matches everywhere" : "Best matches"}{posted !== "all" ? <span className="ml-2 text-[12.5px] font-normal text-muted">posted in the last {posted === "7" ? "7 days" : posted === "30" ? "30 days" : "3 months"}</span> : null}</h2><div className="flex flex-wrap items-center gap-4"><span className="meta">{ranked.length ? `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + results.length} of ${ranked.length}${ranked.length >= 200 ? "+" : ""}` : "0"}{needsCountry ? ", set a country above to rank by place" : ""}</span>{profile && results.length > 0 && <SubmissionSwitch />}</div></div>
         {results.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-surface-2 text-accent"><SearchX size={22} /></span>

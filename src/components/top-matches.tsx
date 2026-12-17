@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SubmissionSwitch, useSubmissionMode } from "./submission-mode";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ExternalLink } from "lucide-react";
@@ -8,9 +9,10 @@ import { Check, ExternalLink } from "lucide-react";
 type Match = { title: string; company: string; location: string; url: string; percent: number };
 export function TopMatches({ jobs, enqueue, connected }: {
   jobs: Match[];
-  enqueue: (urls: string[]) => Promise<string[]>;
+  enqueue: (urls: string[], auto: boolean) => Promise<string[] | null>;
   connected: boolean;
 }) {
+  const { auto } = useSubmissionMode();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [queued, setQueued] = useState<string[]>([]);
@@ -33,7 +35,12 @@ export function TopMatches({ jobs, enqueue, connected }: {
     setBusy(true);
     setError("");
     try {
-      const accepted = await enqueue(selected.map(job => job.url));
+      const accepted = await enqueue(selected.map(job => job.url), auto);
+      if (!accepted) {
+        close();
+        window.dispatchEvent(new Event("lazyapply:limit"));
+        return;
+      }
       setQueued(prev => [...new Set([...prev, ...accepted])]);
     } catch {
       setError("Could not confirm the queue. Check Applications before trying again.");
@@ -48,6 +55,7 @@ export function TopMatches({ jobs, enqueue, connected }: {
       <div className="flex items-center gap-1.5 text-sm font-medium text-go"><Check size={16} /> Profile saved</div>
       <h2 className="mt-2 text-2xl font-semibold tracking-tight" id="matches-title">Your top job matches</h2>
       <p className="mt-2 text-sm leading-5 text-muted">Scores compare job titles with your roles and skills. Auto apply authorizes your runner to tailor, fill and submit each selected application. Missing answers pause it for review.</p>
+      <SubmissionSwitch />
       <ul className="my-4 divide-y divide-line border-y border-line">
         {jobs.map(job => (
           <li key={job.url} className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -58,7 +66,7 @@ export function TopMatches({ jobs, enqueue, connected }: {
             </div>
             <a href={job.url} target="_blank" rel="noreferrer" className="btn-quiet text-xs">Apply manually</a>
             <button type="button" className="btn-ghost h-9" disabled={busy || queued.includes(job.url)} onClick={() => apply([job])}>
-              {queued.includes(job.url) ? "Queued ✓" : "Auto apply"}
+              {queued.includes(job.url) ? "Queued ✓" : auto ? "Auto apply" : "Review first"}
             </button>
           </li>
         ))}
@@ -70,7 +78,7 @@ export function TopMatches({ jobs, enqueue, connected }: {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn-primary" disabled={busy || !remaining.length} onClick={() => apply(remaining)}>
-          {busy ? "Queuing…" : remaining.length ? `Apply all (${remaining.length})` : "All queued"}
+          {busy ? "Queuing…" : remaining.length ? `${auto ? "Apply all" : "Review all"} (${remaining.length})` : "All queued"}
         </button>
         <button type="button" className="btn-ghost" disabled={busy} onClick={close}>Close</button>
       </div>

@@ -307,3 +307,77 @@ export async function eraseAccountData(uid: string, verifiedEmails: string[]) {
   }
   return true;
 }
+
+import { FREE_APPLICATIONS } from "./plans";
+import { renameSync } from "node:fs";
+
+// Each receipt stores the cumulative ceiling. Grandfather usage above the trial
+// so an existing user always gets all 100 applications from their first purchase.
+function quota(uid: string) {
+  const root = `users/${uid}/`;
+  const args = ["applications/", "spent/", "receipts/"].flatMap(p => prefixRange(root + p));
+  const sql = `WITH balance AS (SELECT
+    (SELECT count(*) FROM docs WHERE path >= ? AND path < ?) +
+    (SELECT count(*) FROM docs WHERE path >= ? AND path < ?) AS used,
+    coalesce((SELECT max(cast(body as integer)) FROM docs WHERE path >= ? AND path < ?), ${FREE_APPLICATIONS}) AS cap)`;
+  return { root, args, sql };
+}
+
+export async function grantPurchase(uid: string, session: string) {
+  if (backend() !== "turso") throw new Error("Payments require Turso");
+  const { root, args, sql } = quota(uid);
+  await turso([{ sql: sql + ` INSERT OR IGNORE INTO docs(path,body,updated_at)
+    SELECT ?, cast(max(used, cap) + 100 as text), datetime('now') FROM balance`,
+    args: [...args, arg(root + "receipts/" + session)] }]);
+}
+
+export async function trialExhausted(uid: string) {
+  const { root, args, sql } = quota(uid);
+  if (backend() === "turso") {
+    const [rows] = await turso([{ sql: sql + ` SELECT used >= cap AND cap = ${FREE_APPLICATIONS} FROM balance`, args }]);
+    return text(rows[0][0]) === "1";
+  }
+  const [apps, spent] = await Promise.all(["applications/", "spent/"].map(p => listDocPaths(root + p)));
+  return apps.length + spent.length >= FREE_APPLICATIONS;
+}
+
+export async function hasPro(uid: string) {
+  if (backend() !== "turso") return false;
+  const { args, sql } = quota(uid);
+  const [rows] = await turso([{ sql: sql + ` SELECT cap > ${FREE_APPLICATIONS} AND used < cap FROM balance`, args }]);
+  return text(rows[0][0]) === "1";
+}
+
+export async function insertApplications(uid: string, apps: {id:string; userId:string}[]) {
+  if (!apps.length) return true;
+  if (apps.some(a => a.userId !== uid)) throw new Error("Account mismatch");
+  const { root, args, sql } = quota(uid);
+  const records = apps.map(a => ({ path: root + "applications/" + a.id + ".json", body: JSON.stringify(a) }));
+  if (backend() === "turso") {
+    // One SQLite write statement serializes competing requests across instances.
+    const [rows] = await turso([{ sql: sql + ` INSERT INTO docs(path,body,updated_at)
+      SELECT json_extract(value,'$.path'), json_extract(value,'$.body'), datetime('now')
+      FROM balance, json_each(?) WHERE used + ${records.length} <= cap RETURNING path`,
+      args: [...args, arg(JSON.stringify(records))] }]);
+    return rows.length === records.length;
+  }
+  if (backend() !== "fs" || process.env.NODE_ENV === "production") throw new Error("Application billing requires Turso");
+  const dirs = ["applications", "spent"].map(p => join(LOCAL_DIR, root, p));
+  dirs.forEach(dir => mkdirSync(dir, {recursive:true}));
+  if (dirs.reduce((n,dir) => n + readdirSync(dir).filter(f => f.endsWith(".json")).length, 0) + apps.length > FREE_APPLICATIONS) return false;
+  for (const row of records) writeFileSync(join(LOCAL_DIR,row.path), row.body, {flag:"wx"});
+  return true;
+}
+
+export async function removeChargedApplication(uid:string, id:string) {
+  if (!/^[\w-]+$/.test(id)) throw new Error("Invalid application");
+  const from = `users/${uid}/applications/${id}.json`;
+  const to = `users/${uid}/spent/${id}.json`;
+  if (backend() === "turso") {
+    await turso([{sql:"UPDATE docs SET path=?, body='{}' WHERE path=?", args:[arg(to),arg(from)]}]);
+  } else if (backend() === "fs" && existsSync(join(LOCAL_DIR,from))) {
+    mkdirSync(dirname(join(LOCAL_DIR,to)),{recursive:true});
+    renameSync(join(LOCAL_DIR,from),join(LOCAL_DIR,to));
+    writeFileSync(join(LOCAL_DIR,to),"{}");
+  } else await delDoc(from);
+}

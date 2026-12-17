@@ -1,12 +1,13 @@
 "use server";
 
+import { trialExhausted } from "@/lib/docs";
 import { openQuestions } from "@/lib/stats";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { nanoid } from "nanoid";
 import { randomBytes } from "node:crypto";
 import { requireUserId, userEmail } from "@/lib/auth";
-import { getApplication, saveApplication, deleteApplication, saveProfile, getProfile, getSettings, saveSettings, saveRunnerToken, deleteRunnerToken, userForRunnerToken, saveApiKey, deleteApiKey, listApplications, applyResumeChoice, saveFile, type Application } from "@/lib/store";
+import { getApplication, queueApplications, saveApplication, deleteApplication, saveProfile, getProfile, getSettings, saveSettings, saveRunnerToken, deleteRunnerToken, userForRunnerToken, saveApiKey, deleteApiKey, listApplications, applyResumeChoice, saveFile, type Application } from "@/lib/store";
 import { Profile, Settings } from "@/lib/profile/types";
 import { scheduleProcessing } from "@/lib/apply/schedule";
 import { draftAnswers } from "@/lib/apply/draft";
@@ -29,6 +30,7 @@ import { approveLink, linkForCode } from "@/lib/runner-link";
 
 export async function createApplicationAction(formData: FormData) {
   const userId = await requireUserId();
+  if (await trialExhausted(userId)) return "trial" as const;
   // Every resume is written from the profile, so there is nothing to prepare without one.
   if (!(await getProfile(userId))) redirect("/profile?welcome=1&need=resume");
   const url = String(formData.get("url") || "").trim();
@@ -39,7 +41,7 @@ export async function createApplicationAction(formData: FormData) {
   const id = nanoid(10);
   const now = new Date().toISOString();
   const app: Application = { id, userId, url, createdAt: now, updatedAt: now, status: "queued", autoAfterPrep, questions: [] };
-  await saveApplication(app);
+  if (!(await queueApplications(userId, [app]))) return "limit" as const;
   scheduleProcessing(userId, id);
   revalidatePath("/", "layout");
   redirect(`/a/${id}`);
@@ -409,13 +411,6 @@ export async function submitAllAction(): Promise<ActionResult> {
   }
 }
 
-
-/** The user closed the paid-plan offer; it is not shown again. */
-export async function dismissPlanOfferAction() {
-  const userId = await requireUserId();
-  const s = Settings.parse((await getSettings(userId)) ?? {});
-  await saveSettings(userId, { ...s, planOfferSeenAt: new Date().toISOString() });
-}
 
 /** Edit or remove answers in the answer bank; open applications pick the change up at once. */
 export async function saveBankAction(formData: FormData) {

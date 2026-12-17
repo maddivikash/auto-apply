@@ -7,7 +7,7 @@ import { put } from "@vercel/blob";
 import { readFileSync } from "node:fs";
 import { nanoid } from "nanoid";
 import { cache } from "react";
-import { getDoc, putDoc, listDocs, delDoc, putFile, getFile, backend } from "./docs";
+import { insertApplications, removeChargedApplication, getDoc, putDoc, listDocs, delDoc, putFile, getFile, backend } from "./docs";
 import type { JobPosting, JobQuestion } from "./jobs/fetch";
 import type { TailoredResume } from "./resume/schema";
 import type { Match } from "./resume/match";
@@ -123,7 +123,12 @@ export async function listApplications(userId: string) {
   apps.forEach(requireAnswers);
   return apps.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
-export const deleteApplication = (userId: string, id: string) => delJson(appKey(userId, id));
+export const deleteApplication = (userId: string, id: string) => removeChargedApplication(userId, id);
+
+export function queueApplications(uid: string, apps: Application[]) {
+  for (const app of apps) updateWait(app, app.updatedAt);
+  return insertApplications(uid, apps);
+}
 
 // ---- profile and settings ---------------------------------------------------
 /** Read once per request: the app layout and the page both need it. (Outside a render, cache() is a pass-through.) */
