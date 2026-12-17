@@ -6,6 +6,6 @@ Configure SPRINT_PAY_INR_URL and SPRINT_PAY_USD_URL with fixed one-time Stripe l
 
 Register https://lazyapply.online/api/stripe for checkout.session.completed and checkout.session.async_payment_succeeded. Store the live endpoint signing secret in STRIPE_WEBHOOK_SECRET. Changing it invalidates outstanding account references. Checkouts without a valid reference require manual reconciliation. Refunds and disputes require manual adjustment.
 
-The first three application records are free. Each new record counts at queue time including failed attempts and review-first jobs. Existing records count toward the trial. Retrying an existing record is free. Deletion preserves usage. Purchases add 100 credits without expiry.
+The first three submitted applications are free. Pending, failed and review-first jobs use no credits until submitted. Deleting a submitted application preserves usage. A runner reserves a final submission slot for up to ten minutes while awaiting confirmation. At the limit, remaining jobs pause until credits are available. Purchases add 100 credits without expiry.
 
 Run node_modules/.bin/tsx scripts/check-billing.mjs with Node 24 for isolated SQLite and signed webhook tests.

@@ -1,3 +1,7 @@
+import { applicationBalance } from "@/lib/docs";
+import { PausedUpgrade } from "@/components/plan-offer";
+import { ApplicationFallback } from "@/components/application-fallback";
+import { repeatedFailure, sampleContact } from "@/lib/apply/attempts";
 import { ApplicationForm } from "@/components/application-form";
 import Link from "next/link";
 import { Upload } from "lucide-react";
@@ -24,7 +28,8 @@ export const maxDuration = 300;
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const uid = await requireUserId();
   const { error } = await searchParams;
-  const [apps, profile, settings, bank] = await Promise.all([listApplications(uid), getProfile(uid), getSettings(uid), getBank(uid)]);
+  const [apps, profile, settings, bank, balance] = await Promise.all([listApplications(uid), getProfile(uid), getSettings(uid), getBank(uid), applicationBalance(uid)]);
+  const paused = balance.used >= balance.cap;
   // A new account (or one whose profile was removed) sees the first step here, instead of being bounced to Profile.
   if (!profile && apps.length === 0) return (
     <div className="space-y-8">
@@ -40,7 +45,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (profile) await Promise.all(apps.map(async (a) => { if (await repairMatches(a, profile).catch(() => false)) await saveApplication(a); }));
   await Promise.all(apps.filter(a => refreshAnswers(a, known, bank) && requireAnswers(a)).map(saveApplication));
   const s = summarize(apps);
-  const counts: { label: string; n: number; tone: string }[] = [
+  const retryable = apps.filter(a => a.status === "failed" && !repeatedFailure(a)).length;
+  const fallback = apps.filter(repeatedFailure).map(a => ({ id:a.id, url:a.url, title:a.job ? a.job.company + ", " + a.job.title : a.url }));
+  const counts: { label: string; n: number; tone: string }[] = paused ? [
+    { label: "submitted", n: s.submitted, tone: "bg-go" },
+    { label: "paused", n: apps.filter(a => !["submitted","unsupported","failed"].includes(a.status)).length, tone: "bg-signal" },
+    { label: "unsuccessful", n: s.failed + s.unsupported, tone: "bg-danger" }
+  ] : [
     { label: "for final review", n: s.awaitingSubmit, tone: "bg-signal" },
     { label: "need your details", n: s.needsDetails, tone: "bg-signal" },
     { label: "ready to approve", n: s.readyToApprove, tone: "bg-go" },
@@ -50,8 +61,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ];
   return (
     <div className="space-y-8">
-      <AutoRefresh seconds={s.inProgress || s.awaitingSubmit ? 5 : 20} />
-      <PageHeader title="Applications" description={apps.length ? "Newest first. Open one to review the resume, answer what is open, and approve." : "Choose a job matched to your resume or paste a posting below."} />
+      {fallback.length > 0 && <ApplicationFallback postings={fallback} />}
+      <AutoRefresh seconds={!paused && (s.inProgress || s.awaitingSubmit) ? 5 : 20} />
+      <PageHeader title="Applications" description={apps.length ? "Track your applications and answer any remaining questions." : "Choose a job matched to your resume or paste a posting below."} />
 
       {profile && !apps.length && (
         <Link href="/discover" className="panel flex flex-wrap items-center justify-between gap-3 p-5">
@@ -64,7 +76,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="relative">
           <div className="glow pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 opacity-60" aria-hidden />
           <ApplicationForm />
-          <p className="mt-2.5 px-1 text-[13px] text-muted">{error === "url" ? <span className="text-danger">That was not a link. Paste the full job URL, starting with https.</span> : "This setting applies to new jobs. Auto apply pauses if the form needs your answers or a final check."}</p>
+          <p className="mt-2.5 px-1 text-[13px] text-muted">{error === "url" ? <span className="text-danger">That was not a link. Paste the full job URL, starting with https.</span> : "Only submitted applications count toward your limit. Jobs in progress use no credits."}</p>
         </section>
       ) : (
         <section className="panel-pad flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
@@ -73,6 +85,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
       )}
 
+      {paused && <div className="panel flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+        <span>You’ve used all {balance.cap} applications. Get Pro to resume automation or apply manually for free.</span>
+        <PausedUpgrade />
+      </div>}
       {apps.length > 0 && (
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <ul className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 text-[13px]">
@@ -80,9 +96,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <li key={c.label} className={`flex items-center gap-2 ${c.n ? "text-fg" : "text-faint"}`}><span className={`h-1.5 w-1.5 rounded-full ${c.n ? c.tone : "bg-line-strong"}`} /><span className="font-semibold tabular-nums">{c.n}</span> {c.label}</li>
             ))}
           </ul>
-          {(s.readyToApprove > 0 || s.awaitingSubmit > 0 || s.failed > 0) && (
+          {!paused && (s.readyToApprove > 0 || s.awaitingSubmit > 0 || retryable > 0) && (
             <div className="flex shrink-0 gap-2">
-              {s.failed > 0 && <ActionButton action={retryFailedAction} id="all" pending="Retrying" className="btn-ghost h-9">Try again ({s.failed})</ActionButton>}
+              {retryable > 0 && <ActionButton action={retryFailedAction} id="all" pending="Retrying" className="btn-ghost h-9">Try again ({retryable})</ActionButton>}
               {s.readyToApprove > 0 && <ActionButton action={approveAllAction} id="all" pending="Approving" className="btn-ghost h-9">Approve all ready ({s.readyToApprove})</ActionButton>}
               {s.awaitingSubmit > 0 && <ActionButton action={submitAllAction} id="all" pending="Requesting" className="btn-primary h-9">Submit all filled ({s.awaitingSubmit})</ActionButton>}
             </div>
@@ -100,6 +116,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {apps.map((a) => {
               const open = openQuestions(a).length;
               const date = new Date(a.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+              if (paused && !["submitted","failed","unsupported"].includes(a.status)) return (
+                <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                  <Link href={`/a/${a.id}`} className="min-w-0 flex-1 basis-48 truncate text-sm font-medium hover:underline">{a.job ? a.job.company + ", " + a.job.title : a.url}</Link>
+                  <span className="pill bg-signal-soft text-signal">Paused</span>
+                  <PausedUpgrade />
+                </li>
+              );
               return (
                 <li key={a.id}>
                   <Link href={`/a/${a.id}`} className="grid gap-3 px-5 py-4 transition-colors hover:bg-surface-2/50 md:grid-cols-[1fr_auto_auto] md:items-center md:gap-6">
@@ -123,7 +146,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       </div>
                     </div>
                     <StageTrack status={a.status} needsDetails={open > 0} compact />
-                    <StatusBadge status={a.status} needsDetails={open > 0} />
+                    {repeatedFailure(a) ? <span className="pill bg-signal-soft text-signal">Apply manually</span>
+                      : a.status !== "submitted" && sampleContact(a, known.email) ? <span className="pill bg-signal-soft text-signal">Update contact details</span>
+                      : <StatusBadge status={a.status} needsDetails={open > 0} />}
                   </Link>
                 </li>
               );

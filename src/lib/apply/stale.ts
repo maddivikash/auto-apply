@@ -1,3 +1,4 @@
+import { recordFailure } from "./attempts";
 import type { Application } from "../store";
 
 /** Preparation steps run in a background function that Vercel can kill at its time limit without a trace. */
@@ -9,7 +10,7 @@ export const STALE_ERROR = "Preparing this application took too long and was sto
 export function markStale(app: Application, now = Date.now()): boolean {
   if (!PREPARING.includes(app.status)) return false;
   if (now - new Date(app.updatedAt).getTime() < STALE_MS) return false;
-  app.status = "failed";
+  recordFailure(app);
   app.error = STALE_ERROR;
   return true;
 }

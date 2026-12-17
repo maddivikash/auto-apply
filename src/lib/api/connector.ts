@@ -1,3 +1,4 @@
+import { automationPaused } from "../docs";
 /**
  * The connector surface: what an agent (Muse, Claude, ChatGPT, a script) can do with a user's
  * account. Both the MCP server and the REST API call these, so the two never drift.
@@ -159,6 +160,7 @@ export async function acceptDrafts(userId: string, id: string) {
 }
 
 export async function approve(userId: string, id: string) {
+  if (await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   const app = await load(userId, id);
   if (app.status !== "ready") throw new ApiError(409, `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.`);
   const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
@@ -170,6 +172,7 @@ export async function approve(userId: string, id: string) {
 }
 
 export async function regenerate(userId: string, id: string, notes?: string) {
+  if (await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   const app = await load(userId, id);
   if (PROCESSING.includes(app.status)) throw new ApiError(409, `It is ${LABEL[app.status].toLowerCase()} right now; wait for it to finish.`);
   app.revisionNotes = notes?.trim() || undefined;
@@ -195,6 +198,7 @@ export async function markSubmitted(userId: string, id: string, note?: string) {
  * unless `allowOpen`, so an agent never submits a half-answered form by accident.
  */
 export async function formAnswers(userId: string, id: string, allowOpen = false) {
+  if (await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   const app = await load(userId, id);
   if (!app.resumePdfUrl || !["ready", "approved", "filling", "filled", "submit_requested", "code_required", "failed"].includes(app.status)) throw new ApiError(409, `The resume is not ready yet (${LABEL[app.status].toLowerCase()}).`);
   const settings = withProfileFallback(Settings.parse((await getSettings(userId)) ?? {}), await getProfile(userId));

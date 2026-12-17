@@ -1,3 +1,4 @@
+import { recordFailure, sampleContact } from "@/lib/apply/attempts";
 import { runnerUserId } from "@/lib/auth";
 import { getApplication, saveApplication, saveFile, getSettings, getProfile, addNotification, type ApplicationStatus, type QuestionState } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
@@ -20,7 +21,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   reportEmailFailuresTo((message) => addNotification({ userId: uid, kind: "info", title: "Notification email not delivered", body: message }));
 
   if (app.status === "ready" || app.status === "submitted") return Response.json({ ok: true, application: app });
-  const sampleEmail = /@example\.(com|org|net)$/i.test(settings.email.trim());
+  // A restarted runner may refill a lost tab during an active submit.
+  // Keep its slot until the actual submit result arrives.
+  if (body.status && body.status !== "filling" &&
+      !(body.status === "filled" && app.status === "filling" && !body.error && !body.questions?.length)) delete app.submitLease;
+  const sampleEmail = sampleContact(app, settings.email);
+  if (body.status === "failed") {
+    if (app.status === "failed") return Response.json({ ok:true, application:app });
+    app.retryAuto = app.status === "filling" && !!app.autoSubmitApproval && app.autoSubmitApproval === app.approvedAt;
+    recordFailure(app);
+  }
+  if (body.status === "filled" && !body.error) delete app.failedAttempts;
   const pausedAuto = app.status === "filling" && !!app.autoSubmitApproval &&
     app.autoSubmitApproval === app.approvedAt && !body.error && !!body.questions?.length;
   const send = !sampleEmail && app.status === "filling" && body.status === "filled" && !body.error && !body.notes?.some(n => /^(Ticked:|No answer for required:)|acknowledgement/i.test(n)) &&

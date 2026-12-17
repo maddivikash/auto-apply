@@ -69,6 +69,9 @@ export type Application = {
   autoSubmitApproval?: string;
   reviewReason?: "check" | "manual";
   autoAfterPrep?: boolean;
+  failedAttempts?: number;
+  submitLease?: number;
+  retryAuto?: boolean;
   /** Only set when a user-selected Auto apply pauses for missing answers. */
   autoAfterAnswers?: boolean;
   filledScreenshotUrl?: string;

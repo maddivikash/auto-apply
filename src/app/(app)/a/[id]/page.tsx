@@ -1,3 +1,7 @@
+import { automationPaused } from "@/lib/docs";
+import { PausedUpgrade } from "@/components/plan-offer";
+import { ApplicationFallback } from "@/components/application-fallback";
+import { repeatedFailure, sampleContact } from "@/lib/apply/attempts";
 import { singleJobCountry } from "@/lib/defaults";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,10 +39,25 @@ export default async function ApplicationPage({ params, searchParams }: { params
   const { saved } = await searchParams;
   const [app, settings, profile, bank] = await Promise.all([getApplication(uid, id), getSettings(uid), getProfile(uid), getBank(uid)]);
   if (!app) notFound();
+  if (app.status !== "submitted" && await automationPaused(uid)) return (
+    <div className="space-y-5">
+      <Link href="/dashboard" className="text-sm text-accent">Back to applications</Link>
+      <h1 className="text-2xl font-semibold">{app.job ? app.job.company + ", " + app.job.title : app.url}</h1>
+      <section className="panel space-y-4 p-6">
+        <h2 className="text-lg font-semibold">Auto apply paused</h2>
+        <p className="text-sm text-muted">All application credits used. Your progress is saved. Get Pro to continue or apply manually for free.</p>
+        <div className="flex flex-wrap items-center gap-3"><PausedUpgrade />
+          <a href={app.url} target="_blank" rel="noreferrer" className="btn-ghost">Apply manually</a>
+          <Link className="btn-quiet" href="/discover">Browse other jobs</Link>
+        </div>
+      </section>
+    </div>
+  );
   if (markStale(app)) await saveApplication(app);
   if (profile && (await repairMatches(app, profile))) await saveApplication(app);
   // Answers follow the current Profile and Answers pages, not the moment the link was pasted.
   if (refreshAnswers(app, withProfileFallback(Settings.parse(settings ?? {}), profile), bank) && (requireAnswers(app) || app.status === "ready")) await saveApplication(app);
+  const sample = app.status !== "submitted" && sampleContact(app, settings?.email || profile?.email);
   const answerCountry = singleJobCountry(app.job?.location);
   const waitingForCode = app.status === "code_required" && !app.verificationCode;
   const busy = IN_PROGRESS.includes(app.status) || (app.status === "code_required" && !!app.verificationCode);
@@ -54,6 +73,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
 
   return (
     <div className="space-y-8">
+      {repeatedFailure(app) && <ApplicationFallback postings={[{id:app.id, url:app.url, title:app.job ? app.job.company + ", " + app.job.title : app.url}]} />}
+      {sample && <Notice tone="signal">This application uses sample contact details. <Link href="/profile" className="underline">Update your profile</Link> and <Link href="/answers" className="underline">saved answers</Link>, then regenerate the resume before applying.</Notice>}
       <AutoRefresh seconds={busy ? 5 : 15} />
       <div>
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-fg"><ArrowLeft size={14} /> Applications</Link>
@@ -64,10 +85,12 @@ export default async function ApplicationPage({ params, searchParams }: { params
           </div>
           {/* The next thing to do sits at the top, not only in the Submission steps at the bottom. */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <StatusBadge status={app.status} needsDetails={open.length > 0} />
+            {repeatedFailure(app) ? <span className="pill bg-signal-soft text-signal">Auto apply paused</span>
+              : sample ? <span className="pill bg-signal-soft text-signal">Update contact details</span>
+              : <StatusBadge status={app.status} needsDetails={open.length > 0} />}
             {app.status === "ready" && open.length > 0 && <a href="#answers" className="btn-ghost h-9">Answer {open.length} question{open.length > 1 ? "s" : ""}</a>}
-            {app.status === "ready" && !open.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go h-9">Fill and submit</ActionButton>}
-            {app.status === "filled" && !open.length && <ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go h-9">{app.error ? "Submit again" : "Submit application"}</ActionButton>}
+            {!sample && app.status === "ready" && !open.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go h-9">Fill and submit</ActionButton>}
+            {!sample && app.status === "filled" && !open.length && <ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go h-9">{app.error ? "Submit again" : "Submit application"}</ActionButton>}
             {app.status === "code_required" && !app.verificationCode && <a href="#top-code" className="btn-primary h-9">Enter the email code</a>}
             {["approved", "filling"].includes(app.status) && <span className="text-[12.5px] text-muted">The runner is filling the form</span>}
           </div>
@@ -75,7 +98,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
         <div className="mt-6"><StageTrack status={app.status} needsDetails={open.length > 0} /></div>
       </div>
 
-      {app.status === "filled" && !open.length && (
+      {!sample && app.status === "filled" && !open.length && (
         <Notice tone="signal">{app.error
           ? "We couldn’t confirm submission. Check your email or the employer’s site before trying again."
           : app.reviewReason === "check"
@@ -91,7 +114,9 @@ export default async function ApplicationPage({ params, searchParams }: { params
           <CodeForm id={app.id} action={submitCodeAction} renew={requestNewCodeAction} />
         </Notice></div>
       )}
-      {app.status === "failed" && <Notice tone="signal">Something went wrong. Please try again in a moment. <div className="mt-3 flex flex-wrap gap-2">{!profile && <Link href="/profile?welcome=1" className="btn-primary h-9"><Upload size={15} /> Upload resume</Link>}<ActionButton action={retryApplicationAction} id={app.id} pending="Trying again" className={profile ? "btn-ghost h-8" : "btn-ghost h-9"}>Try again</ActionButton></div></Notice>}
+      {repeatedFailure(app) && <Notice tone="signal">We couldn’t finish after two attempts.
+        <div className="mt-3 flex flex-wrap gap-2"><a className="btn-primary" target="_blank" rel="noreferrer" href={app.url}>Apply manually</a><Link className="btn-ghost" href="/discover">Browse other jobs</Link></div></Notice>}
+      {app.status === "failed" && !repeatedFailure(app) && <Notice tone="signal">Something went wrong. Please try again in a moment. <div className="mt-3 flex flex-wrap gap-2">{!profile && <Link href="/profile?welcome=1" className="btn-primary h-9"><Upload size={15} /> Upload resume</Link>}<ActionButton action={retryApplicationAction} id={app.id} pending="Trying again" className={profile ? "btn-ghost h-8" : "btn-ghost h-9"}>Try again</ActionButton></div></Notice>}
       {app.status === "unsupported" && <Notice tone="signal">We couldn’t open this posting. Try a direct Greenhouse, Lever or Ashby link.</Notice>}
 
       {!app.job ? (
@@ -145,7 +170,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
             </section>
           )}
 
-          {app.job && !["unsupported", "failed"].includes(app.status) && (
+          {!sample && app.job && !["unsupported", "failed"].includes(app.status) && (
             <section className="panel">
               <div className="panel-head"><h2 className="text-[15px] font-semibold">Submission</h2></div>
               <ol className="divide-rows">
@@ -159,7 +184,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
                   {app.filledScreenshotUrl && <a className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline" href={fileHref(app.id, "screenshot", app.filledScreenshotUrl)} target="_blank" rel="noreferrer"><Camera size={14} /> View the screenshot</a>}
                 </Step>
                 <Step n={3} title="Submit application" state={app.status === "submitted" ? "done" : step === 3 ? "current" : "later"} body="If you chose filling only or a check needs attention, review the form before submitting.">
-                  {app.status === "filled" && !open.length && <div className="mt-3"><ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go">Submit application</ActionButton></div>}
+                  {!sample && app.status === "filled" && !open.length && <div className="mt-3"><ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go">Submit application</ActionButton></div>}
                   {app.status === "code_required" && <p className="mt-2 text-[12.5px] text-muted">{app.verificationCode ? "Code received. The runner is entering it." : "Waiting for the verification code above."}</p>}
                   {["filled", "submit_requested", "code_required"].includes(app.status) && (
                     <p className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">Finished it yourself in the runner&apos;s browser window? <ActionButton action={markSubmittedAction} id={app.id} pending="Saving" className="btn-quiet h-7 px-2 text-[12.5px] underline underline-offset-2">Mark as submitted</ActionButton></p>

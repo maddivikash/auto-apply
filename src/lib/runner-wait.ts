@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { scanDocs } from "./docs";
+import { automationPaused, scanDocs } from "./docs";
 import type { Application, Notification } from "./store";
 
 export const WAIT_MS = 10 * 60_000;
@@ -22,6 +22,7 @@ export const waitState = cache(async (uid: string) => {
     return Number.isFinite(start) ? [{ id: f.id, company: f["job.company"], due: start + WAIT_MS, status: f.status }] : [];
   });
   const now = Date.now();
+  if (waiting.length && await automationPaused(uid)) return { waiting: [], preparing: false, now };
   const preparing = docs.some(d => ["queued", "fetching", "tailoring", "rendering"].includes(d.fields.status || "") &&
     now - Date.parse(d.updatedAt) < 360000);
   return { waiting, preparing, now };

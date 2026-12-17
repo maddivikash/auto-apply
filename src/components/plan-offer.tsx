@@ -3,6 +3,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Plan } from "@/lib/plans";
 
+export function PausedUpgrade() {
+  return <button type="button" className="btn-primary h-8 text-xs"
+    onClick={() => window.dispatchEvent(new Event("lazyapply:upgrade"))}>Get Pro</button>;
+}
+
 export function PlanBadge({ pro }: { pro: boolean }) {
   return <button type="button" className="rounded-full bg-accent-soft px-2 py-1 text-xs font-semibold text-accent"
     onClick={() => window.dispatchEvent(new Event("lazyapply:upgrade"))}>{pro ? "Pro" : "Get Pro"}</button>;
@@ -28,7 +33,7 @@ export function PlanOffer({ plans }: { plans: Plan[] }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#121826]/50 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="plan-offer-title" onClick={close}>
       <div className="panel max-h-[90dvh] overflow-y-auto w-full max-w-[640px] p-7" onClick={(e) => e.stopPropagation()}>
-        <span className="pill bg-go-soft text-go">{open === "trial" ? "You’ve used all 3 free applications" : open === "limit" ? "Not enough credits. No new applications queued." : "Lazy Apply Pro"}</span>
+        <span className="pill bg-go-soft text-go">{open === "trial" ? "You’ve submitted all 3 free applications" : open === "limit" ? "You’ve used all your application credits." : "Lazy Apply Pro"}</span>
         <h2 id="plan-offer-title" className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Get Pro for 100 more applications</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">Each application includes a tailored resume. Pay once and use your applications at your own pace. No expiration or subscription.</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">

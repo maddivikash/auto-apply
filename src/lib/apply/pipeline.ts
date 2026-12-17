@@ -1,3 +1,4 @@
+import { recordFailure } from "./attempts";
 import { fetchJob, UnsupportedJobUrl } from "../jobs/fetch";
 import { tailorResume, sanitize, validate } from "../resume/tailor";
 import { renderPdf } from "../resume/render";
@@ -175,6 +176,9 @@ export async function processApplication(userId: string, id: string): Promise<vo
     }
   } catch (e) {
     app.error = e instanceof Error ? e.message : String(e);
+    if (app.status === "ready") { console.error("Ready notification failed", e); return; }
+    app.retryAuto = !!auto;
+    recordFailure(app);
     await step("failed");
     await addNotification({ userId, kind: "failed", applicationId: id, title: `Could not prepare ${app.job?.company || "application"}`, body: app.error });
     console.error(`application ${id} failed:`, e);

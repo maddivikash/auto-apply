@@ -1,6 +1,7 @@
 "use server";
 
-import { trialExhausted } from "@/lib/docs";
+import { repeatedFailure, retryState, sampleContact } from "@/lib/apply/attempts";
+import { automationPaused, trialExhausted } from "@/lib/docs";
 import { openQuestions } from "@/lib/stats";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -60,6 +61,7 @@ const PROCESSING: Application["status"][] = ["queued", "fetching", "tailoring", 
 export async function reprocessAction(id: string, notes?: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (PROCESSING.includes(app.status)) return { ok: false, error: `It is ${LABEL[app.status].toLowerCase()} right now. Wait for it to finish, this page updates on its own.` };
@@ -108,6 +110,7 @@ export async function fillAndSubmitAction(id: string) {
 async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (app.status !== "ready") return { ok: false, error: `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.` };
@@ -132,8 +135,10 @@ async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
 export async function requestSubmitAction(id: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
+    if (sampleContact(app)) return { ok:false, error:"Replace the sample contact details and regenerate the application." };
     if (app.status !== "filled") return { ok: false, error: "The runner has to fill the form before you can submit." };
     const open = openQuestions(app);
     if (open.length) return { ok: false, error: `Answer ${open.length === 1 ? "this first" : `these ${open.length} first`}: ${open.map((q) => q.label).join("; ").slice(0, 200)}. The site will not accept the form without them.` };
@@ -166,6 +171,7 @@ export async function markSubmittedAction(id: string): Promise<ActionResult> {
 export async function submitCodeAction(id: string, code: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (app.status !== "code_required") return { ok: false, error: "This application is not waiting for a code right now." };
@@ -184,6 +190,7 @@ export async function submitCodeAction(id: string, code: string): Promise<Action
 export async function requestNewCodeAction(id: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (app.status !== "code_required") return { ok: false, error: "This application is not waiting for a code." };
@@ -368,7 +375,8 @@ export async function revokeApiKeyAction(): Promise<ActionResult> {
 export async function approveAllAction(): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
-    const apps = (await listApplications(userId)).filter((a) => a.status === "ready" && !a.questions.some((q) => q.needsHuman));
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
+    const apps = (await listApplications(userId)).filter((a) => a.status === "ready" && !sampleContact(a) && !a.questions.some((q) => q.needsHuman));
     if (!apps.length) return { ok: false, error: "Nothing to approve: every ready application still has an open question, or none is ready." };
     const now = new Date().toISOString();
     await Promise.all(apps.map((a) => { a.status = "approved"; a.approvedAt = now; return saveApplication(a); }));
@@ -381,29 +389,26 @@ export async function approveAllAction(): Promise<ActionResult> {
 
 /** Retry a failed fill with the selected PDF. A new fill never retries a submission. */
 async function retryApplication(app: Application) {
-  delete app.error;
-  delete app.autoSubmitApproval;
-  delete app.approvedAt;
-  if (app.resumePdfUrl && app.job) {
-    app.status = openQuestions(app).length ? "ready" : "approved";
-    if (app.status === "approved") app.approvedAt = new Date().toISOString();
-  } else {
-    app.status = "queued";
-  }
+  retryState(app);
   await saveApplication(app);
   if (app.status === "queued") scheduleProcessing(app.userId, app.id);
 }
 
 export async function retryApplicationAction(id: string): Promise<ActionResult> {
-  const app = await getApplication(await requireUserId(), id);
+  const userId = await requireUserId();
+  if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
+  const app = await getApplication(userId, id);
   if (!app || app.status !== "failed") return { ok: false, error: "This application has changed. Refresh to see its status." };
+  if (repeatedFailure(app)) return { ok:false, error:"Apply manually or browse other jobs." };
   await retryApplication(app);
   revalidatePath("/", "layout");
   return { ok: true, message: openQuestions(app).length ? "Complete the remaining answers to continue." : "Trying again." };
 }
 
 export async function retryFailedAction(): Promise<ActionResult> {
-  const apps = (await listApplications(await requireUserId())).filter(a => a.status === "failed");
+  const userId = await requireUserId();
+  if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
+  const apps = (await listApplications(userId)).filter(a => a.status === "failed" && !repeatedFailure(a));
   for (const app of apps) await retryApplication(app);
   revalidatePath("/", "layout");
   return { ok: true, message: apps.length ? "Retry started." : "No applications need a retry." };
@@ -413,8 +418,9 @@ export async function retryFailedAction(): Promise<ActionResult> {
 export async function submitAllAction(): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
+    if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const all = (await listApplications(userId)).filter((a) => a.status === "filled");
-    const apps = all.filter((a) => !openQuestions(a).length);
+    const apps = all.filter((a) => !openQuestions(a).length && !sampleContact(a));
     if (!apps.length) return { ok: false, error: all.length ? `${all.length === 1 ? "This application needs" : "These applications need"} your answers before Submit.` : "No filled applications are waiting for Submit." };
     await Promise.all(apps.map((a) => { a.status = "submit_requested"; return saveApplication(a); }));
     revalidatePath("/", "layout");

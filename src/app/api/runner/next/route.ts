@@ -1,3 +1,5 @@
+import { applicationBalance, claimSubmission } from "@/lib/docs";
+import { sampleContact } from "@/lib/apply/attempts";
 import { runnerUserId } from "@/lib/auth";
 import { listApplications, getSettings, getProfile, saveApplication } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
@@ -14,11 +16,31 @@ export async function GET(req: Request) {
   const [apps, settings, profile] = await Promise.all([listApplications(uid), getSettings(uid), getProfile(uid)]);
   const work = apps.filter((a) => a.status === "approved" || a.status === "submit_requested" || (a.status === "code_required" && !!a.verificationCode));
   const merged = withProfileFallback(Settings.parse(settings ?? {}), profile);
+  if (work.length) {
+    const { used, cap } = await applicationBalance(uid);
+    if (used >= cap) return Response.json({ work: [], settings: merged });
+  }
   // Rule answers were computed when the application was prepared; recompute them now so a changed
   // standing answer, or a corrected rule, reaches the form without a regenerate. User answers stay.
   if (work.length) {
     const bank = await getBank(uid);
     await Promise.all(work.filter((a) => refreshAnswers(a, merged, bank)).map((a) => saveApplication(a)));
   }
-  return Response.json({ work: work.filter(a => a.status !== "ready"), settings: merged });
+  for (const app of work) {
+    if (app.status !== "ready" && sampleContact(app, merged.email)) {
+      app.status = "ready";
+      delete app.approvedAt;
+      delete app.autoSubmitApproval;
+      await saveApplication(app);
+    }
+  }
+  // Send one final action per poll. Older runners may stop processing a batch
+  // as soon as a fill succeeds, so never lease a submission behind another job.
+  for (const app of work) {
+    if ((app.status === "submit_requested" || app.status === "code_required") &&
+        await claimSubmission(uid, app.id, app.status)) {
+      return Response.json({ work: [app], settings: merged });
+    }
+  }
+  return Response.json({ work: work.filter(a => a.status === "approved").slice(0, 1), settings: merged });
 }

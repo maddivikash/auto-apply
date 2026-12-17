@@ -317,8 +317,9 @@ function quota(uid: string) {
   const root = `users/${uid}/`;
   const args = ["applications/", "spent/", "receipts/"].flatMap(p => prefixRange(root + p));
   const sql = `WITH balance AS (SELECT
-    (SELECT count(*) FROM docs WHERE path >= ? AND path < ?) +
-    (SELECT count(*) FROM docs WHERE path >= ? AND path < ?) AS used,
+    (SELECT count(*) FROM docs WHERE path >= ? AND path < ? AND
+      (json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL)) +
+    (SELECT count(*) FROM docs WHERE path >= ? AND path < ? AND json_extract(body,'$.submitted')=1) AS used,
     coalesce((SELECT max(cast(body as integer)) FROM docs WHERE path >= ? AND path < ?), ${FREE_APPLICATIONS}) AS cap)`;
   return { root, args, sql };
 }
@@ -331,21 +332,57 @@ export async function grantPurchase(uid: string, session: string) {
     args: [...args, arg(root + "receipts/" + session)] }]);
 }
 
-export async function trialExhausted(uid: string) {
+export async function applicationBalance(uid: string) {
   const { root, args, sql } = quota(uid);
   if (backend() === "turso") {
-    const [rows] = await turso([{ sql: sql + ` SELECT used >= cap AND cap = ${FREE_APPLICATIONS} FROM balance`, args }]);
-    return text(rows[0][0]) === "1";
+    const [rows] = await turso([{ sql: sql + " SELECT used, cap FROM balance", args }]);
+    return { used: Number(text(rows[0][0])), cap: Number(text(rows[0][1])) };
   }
-  const [apps, spent] = await Promise.all(["applications/", "spent/"].map(p => listDocPaths(root + p)));
-  return apps.length + spent.length >= FREE_APPLICATIONS;
+  const apps = await listDocs<{status:string; submittedAt?:string}>(root + "applications/");
+  const spent = await listDocs<{submitted?:boolean}>(root + "spent/");
+  return { used: apps.filter(a => a.status === "submitted" || a.submittedAt).length +
+    spent.filter(a => a.submitted).length, cap: FREE_APPLICATIONS };
+}
+
+export async function automationPaused(uid: string) {
+  const { used, cap } = await applicationBalance(uid);
+  return used >= cap;
+}
+
+export async function trialExhausted(uid: string) {
+  const { used, cap } = await applicationBalance(uid);
+  return used >= cap && cap === FREE_APPLICATIONS;
 }
 
 export async function hasPro(uid: string) {
-  if (backend() !== "turso") return false;
-  const { args, sql } = quota(uid);
-  const [rows] = await turso([{ sql: sql + ` SELECT cap > ${FREE_APPLICATIONS} AND used < cap FROM balance`, args }]);
-  return text(rows[0][0]) === "1";
+  const { used, cap } = await applicationBalance(uid);
+  return cap > FREE_APPLICATIONS && used < cap;
+}
+
+// Only dispatch a final submission when an allowance is available. A short
+// lease protects against competing polls without charging for work in progress.
+export async function claimSubmission(uid: string, id: string, status: "submit_requested" | "code_required") {
+  const { root, args, sql } = quota(uid);
+  const prefix = root + "applications/";
+  const path = prefix + id + ".json";
+  const now = Math.floor(Date.now()/1000);
+  if (backend() === "turso") {
+    const [rows] = await turso([{ sql: sql + ` UPDATE docs SET body=json_set(body,'$.submitLease',unixepoch()+600)
+      WHERE path=? AND json_extract(body,'$.status')=? AND json_extract(body,'$.submittedAt') IS NULL
+      AND coalesce(json_extract(body,'$.submitLease'),0) <= unixepoch()
+      AND (SELECT used + (SELECT count(*) FROM docs WHERE path >= ? AND path < ?
+        AND json_extract(body,'$.submitLease') > unixepoch() AND json_extract(body,'$.status') != 'submitted') < cap FROM balance)
+      RETURNING path`, args:[...args,arg(path),arg(status), ...prefixRange(prefix)] }]);
+    return rows.length === 1;
+  }
+  if (backend() !== "fs" || process.env.NODE_ENV === "production") return false;
+  const { used, cap } = await applicationBalance(uid);
+  const dir = join(LOCAL_DIR,prefix);
+  const apps = readdirSync(dir).filter(f => f.endsWith(".json")).map(f => JSON.parse(readFileSync(join(dir,f),"utf8")));
+  const app = apps.find(a => a.id === id && a.status === status);
+  if (!app || app.submitLease > now || used + apps.filter(a => a.status !== "submitted" && a.submitLease > now).length >= cap) return false;
+  writeFileSync(join(LOCAL_DIR,path),JSON.stringify({...app,submitLease:now+600}));
+  return true;
 }
 
 export async function insertApplications(uid: string, apps: {id:string; userId:string}[]) {
@@ -357,14 +394,14 @@ export async function insertApplications(uid: string, apps: {id:string; userId:s
     // One SQLite write statement serializes competing requests across instances.
     const [rows] = await turso([{ sql: sql + ` INSERT INTO docs(path,body,updated_at)
       SELECT json_extract(value,'$.path'), json_extract(value,'$.body'), datetime('now')
-      FROM balance, json_each(?) WHERE used + ${records.length} <= cap RETURNING path`,
+      FROM balance, json_each(?) WHERE used < cap RETURNING path`,
       args: [...args, arg(JSON.stringify(records))] }]);
     return rows.length === records.length;
   }
   if (backend() !== "fs" || process.env.NODE_ENV === "production") throw new Error("Application billing requires Turso");
   const dirs = ["applications", "spent"].map(p => join(LOCAL_DIR, root, p));
   dirs.forEach(dir => mkdirSync(dir, {recursive:true}));
-  if (dirs.reduce((n,dir) => n + readdirSync(dir).filter(f => f.endsWith(".json")).length, 0) + apps.length > FREE_APPLICATIONS) return false;
+  if (await trialExhausted(uid)) return false;
   for (const row of records) writeFileSync(join(LOCAL_DIR,row.path), row.body, {flag:"wx"});
   return true;
 }
@@ -374,10 +411,11 @@ export async function removeChargedApplication(uid:string, id:string) {
   const from = `users/${uid}/applications/${id}.json`;
   const to = `users/${uid}/spent/${id}.json`;
   if (backend() === "turso") {
-    await turso([{sql:"UPDATE docs SET path=?, body='{}' WHERE path=?", args:[arg(to),arg(from)]}]);
+    await turso([{sql:"UPDATE docs SET path=?, body=json_object('submitted', CASE WHEN json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL THEN 1 ELSE 0 END) WHERE path=?", args:[arg(to),arg(from)]}]);
   } else if (backend() === "fs" && existsSync(join(LOCAL_DIR,from))) {
     mkdirSync(dirname(join(LOCAL_DIR,to)),{recursive:true});
+    const app = JSON.parse(readFileSync(join(LOCAL_DIR,from),"utf8"));
     renameSync(join(LOCAL_DIR,from),join(LOCAL_DIR,to));
-    writeFileSync(join(LOCAL_DIR,to),"{}");
+    writeFileSync(join(LOCAL_DIR,to),JSON.stringify({submitted:app.status === "submitted" || !!app.submittedAt}));
   } else await delDoc(from);
 }
