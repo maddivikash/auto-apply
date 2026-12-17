@@ -8,7 +8,7 @@
  */
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { getApplication, queueApplications, saveApplication, deleteApplication, listApplications, getProfile, saveProfile, getSettings, saveSettings, type Application, type ApplicationStatus } from "../store";
+import { getApplication, queueApplications, saveAnsweredApplication, saveApplication, deleteApplication, listApplications, getProfile, saveProfile, getSettings, saveSettings, type Application, type ApplicationStatus } from "../store";
 import { Profile, Settings } from "../profile/types";
 import { scheduleProcessing } from "../apply/schedule";
 import { refreshAnswers, withProfileFallback } from "../apply/answers";
@@ -130,7 +130,7 @@ export async function answerQuestions(userId: string, id: string, answers: Recor
     const v = String(raw ?? "").trim();
     q.answer = v || undefined; q.source = v ? "user" : undefined; q.needsHuman = !v && q.required; q.fromDraft = undefined;
   }
-  await saveApplication(app);
+  await saveAnsweredApplication(app);
   await learnAnswers(userId, app, withProfileFallback(Settings.parse((await getSettings(userId)) ?? {}), await getProfile(userId)));
   return { ...summarize(app), unknownQuestions: unknown.length ? unknown : undefined };
 }

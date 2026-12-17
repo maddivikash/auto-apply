@@ -132,7 +132,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
                   )}
                   {files.length > 0 && <ul className="border-b border-line px-5 py-3.5 text-[13px] text-muted">{files.map((q) => <li key={q.id}>{q.label}: {/resume|cv/i.test(q.label) ? "the tailored PDF is attached by the runner." : "optional upload, skipped."}</li>)}</ul>}
                   <div className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                    <SubmitButton pending="Saving" className="btn-ghost">Save answers</SubmitButton>
+                    {app.autoAfterAnswers && <p className="w-full text-sm text-accent">Auto apply is on. Your runner will fill and submit when all answers are complete and checks pass.</p>}
+                    <SubmitButton pending="Saving" className="btn-ghost">{app.autoAfterAnswers ? "Save and continue Auto apply" : "Save answers"}</SubmitButton>
                     {app.questions.some((q) => q.source === "ai" && q.needsHuman) && <><ActionButton action={acceptDraftsAction} id={app.id} pending="Accepting" className="btn-primary h-9">Accept all AI drafts</ActionButton><span className="text-[12.5px] text-muted">Saving also confirms the drafts as shown.</span></>}
                     {saved && <span className="text-[13px] text-go">{answerCountry ? `Saved. Matching questions on open applications in ${answerCountry} were checked.` : "Saved for this application. The job country is unclear."}</span>}
                   </div>

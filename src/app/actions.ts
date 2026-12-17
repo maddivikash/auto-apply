@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { nanoid } from "nanoid";
 import { randomBytes } from "node:crypto";
 import { requireUserId, userEmail } from "@/lib/auth";
-import { getApplication, queueApplications, saveApplication, deleteApplication, saveProfile, getProfile, getSettings, saveSettings, saveRunnerToken, deleteRunnerToken, userForRunnerToken, saveApiKey, deleteApiKey, listApplications, applyResumeChoice, saveFile, type Application } from "@/lib/store";
+import { getApplication, queueApplications, saveAnsweredApplication, saveApplication, deleteApplication, saveProfile, getProfile, getSettings, saveSettings, saveRunnerToken, deleteRunnerToken, userForRunnerToken, saveApiKey, deleteApiKey, listApplications, applyResumeChoice, saveFile, type Application } from "@/lib/store";
 import { Profile, Settings } from "@/lib/profile/types";
 import { scheduleProcessing } from "@/lib/apply/schedule";
 import { draftAnswers } from "@/lib/apply/draft";
@@ -90,7 +90,7 @@ export async function saveAnswersAction(formData: FormData) {
       q.fromDraft = acceptedDraft || (q.fromDraft && !changed) || undefined;
     }
   }
-  await saveApplication(app);
+  await saveAnsweredApplication(app);
   // Remember these answers and fill the same questions on the other open applications.
   await learnAnswers(userId, app, withProfileFallback(Settings.parse((await getSettings(userId)) ?? {}), await getProfile(userId)));
   revalidatePath("/", "layout");
@@ -269,7 +269,7 @@ export async function acceptDraftsAction(id: string): Promise<ActionResult> {
     let n = 0;
     for (const q of app.questions) if (q.source === "ai" && q.needsHuman && q.answer) { q.source = "user"; q.fromDraft = true; q.needsHuman = false; n++; }
     if (!n) return { ok: false, error: "No AI drafts are waiting for confirmation." };
-    await saveApplication(app);
+    await saveAnsweredApplication(app);
     revalidatePath("/", "layout");
     return { ok: true, message: `${n} draft${n > 1 ? "s" : ""} accepted.` };
   } catch (e) {

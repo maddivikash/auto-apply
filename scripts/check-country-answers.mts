@@ -42,3 +42,30 @@ assert.deepEqual(future.map(q=>q.answer),["Yes","No","No",undefined,"No"]);
 assert.equal(questionStates([{...questions[0],label:labels[0]+" Today?"}],settings,"India",bank,"Okta")[0].answer,undefined);
 assert.equal(questionStates(questions,settings,"United States",bank,"Okta")[0].answer,undefined);
 console.log("Active and future country-scoped reuse passed");
+
+const { saveAnsweredApplication } = await import("../src/lib/store");
+for (const [id, auto] of [["auto",true],["review",false],["legacy",undefined]] as const) {
+  const target = make(id, "Other", "Mumbai, India");
+  target.questions = target.questions.slice(0,2);
+  target.autoAfterAnswers = auto;
+  target.resumePdfUrl = "app://test";
+  await saveAnsweredApplication(target);
+  assert.equal(target.status,"ready");
+}
+await learnAnswers("demo",source,settings);
+const automatic = await getApplication("demo","auto");
+assert.equal(automatic?.status,"approved");
+assert.ok(automatic?.approvedAt);
+assert.equal(automatic.autoSubmitApproval,automatic.approvedAt);
+assert.equal(automatic.autoAfterAnswers,undefined);
+for (const id of ["review","legacy"]) assert.equal((await getApplication("demo",id))?.status,"ready");
+const direct = make("direct","Other","India");
+direct.autoAfterAnswers = true;
+direct.questions = source.questions;
+await saveAnsweredApplication(direct);
+assert.equal(direct.status,"ready");
+direct.resumePdfUrl = "app://test";
+await saveAnsweredApplication(direct);
+assert.equal(direct.status,"approved");
+assert.ok(direct.autoSubmitApproval);
+console.log("Auto apply resumes after direct and shared answers, preserving manual review");

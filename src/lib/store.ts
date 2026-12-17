@@ -68,6 +68,8 @@ export type Application = {
   approvedAt?: string;
   autoSubmitApproval?: string;
   autoAfterPrep?: boolean;
+  /** Only set when a user-selected Auto apply pauses for missing answers. */
+  autoAfterAnswers?: boolean;
   filledScreenshotUrl?: string;
   runnerNotes?: string[];
   /** When the "form is filled" alert and email last went out, so re-fills do not repeat them. */
@@ -107,7 +109,19 @@ export function requireAnswers(app: Application) {
   return true;
 }
 
+/** Called only after an answer write. Reading a page never grants approval. */
+export async function saveAnsweredApplication(app: Application) {
+  if (app.autoAfterAnswers && app.status === "ready" && app.job && app.resumePdfUrl &&
+      !app.error && !app.submittedAt && !app.questions.some(q => q.needsHuman ||
+        (q.required && q.type !== "file" && !q.answer?.trim()))) {
+    app.status = "approved";
+    app.approvedAt = app.autoSubmitApproval = new Date().toISOString();
+  }
+  await saveApplication(app);
+}
+
 export async function saveApplication(app: Application) {
+  if (app.status !== "ready") delete app.autoAfterAnswers;
   requireAnswers(app);
   app.updatedAt = new Date().toISOString();
   updateWait(app, app.updatedAt);

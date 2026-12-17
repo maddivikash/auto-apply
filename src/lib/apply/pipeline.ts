@@ -163,8 +163,9 @@ export async function processApplication(userId: string, id: string): Promise<vo
       // The runner may have picked this up immediately. Never overwrite its progress.
       return;
     }
+    app.autoAfterAnswers = !!(auto && open && app.resumePdfUrl && app.job);
     await step("ready");
-    await addNotification({ userId, kind: open ? "needs_details" : "ready", applicationId: id, title: `Resume ready for ${job.company}`, body: open ? `${open} question${open > 1 ? "s" : ""} need your answer before approval.` : "All form questions have answers. Review and approve." });
+    await addNotification({ userId, kind: open ? "needs_details" : "ready", applicationId: id, title: `Resume ready for ${job.company}`, body: app.autoAfterAnswers ? "Save the remaining answers to continue Auto apply." : open ? `${open} question${open > 1 ? "s" : ""} need your answer before approval.` : "All form questions have answers. Review and approve." });
     await emailResumeReady(to, app, rendered.pdf, resumeFileName(profile.name));
     // A user may have saved answers or approved while the email was in flight.
     const latest = await getApplication(userId, id);

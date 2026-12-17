@@ -22,6 +22,8 @@ export async function eraseSelected(uid: string, profile: boolean, all: boolean,
   if (all || chosen.size) await eraseResumeFiles(uid, all ? "all" : chosen);
   for (const a of apps) {
     const remove = targets.includes(a);
+    const cancelPending = profile && a.autoAfterAnswers;
+    if (remove || cancelPending) delete a.autoAfterAnswers;
     if (remove) {
       delete a.resume; delete a.resumePdfUrl; delete a.variants; delete a.match;
       delete a.resumeChoice; delete a.resumeWarnings; delete a.scale; delete a.editedAt;
@@ -31,7 +33,7 @@ export async function eraseSelected(uid: string, profile: boolean, all: boolean,
       a.status = "ready";
       delete a.approvedAt; delete a.verificationCode; delete a.codeRequestedAt;
       delete a.autoSubmitApproval; delete a.autoAfterPrep;
-    } else if (!remove) continue;
+    } else if (!remove && !cancelPending) continue;
     if (remove && a.status !== "submitted" && a.status !== "unsupported") {
       a.status = "failed";
       a.error = "Resume deleted. Regenerate it before applying.";

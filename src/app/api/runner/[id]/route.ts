@@ -21,6 +21,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   if (app.status === "ready" || app.status === "submitted") return Response.json({ ok: true, application: app });
   const sampleEmail = /@example\.(com|org|net)$/i.test(settings.email.trim());
+  const pausedAuto = app.status === "filling" && !!app.autoSubmitApproval &&
+    app.autoSubmitApproval === app.approvedAt && !body.error && !!body.questions?.length;
   const send = !sampleEmail && app.status === "filling" && body.status === "filled" && !body.error && !body.notes?.some(n => /^(Ticked:|No answer for required:)|acknowledgement/i.test(n)) &&
     !!app.autoSubmitApproval && app.autoSubmitApproval === app.approvedAt &&
     body.checkedApproval === app.approvedAt && !body.questions?.length &&
@@ -41,8 +43,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (send) app.status = "submit_requested";
     else if (body.status === "submitted") { app.submittedAt = new Date().toISOString(); await saveApplication(app); await addNotification({ userId: uid, kind: "submitted", applicationId: id, title: `Submitted to ${app.job?.company}` }); await emailSubmitted(to, app); }
     else if (body.status === "filled" && app.questions.some(q => q.needsHuman && q.type !== "file")) {
+      if (pausedAuto) {
+        app.status = "ready";
+        app.autoAfterAnswers = true;
+        delete app.approvedAt;
+      }
       await saveApplication(app);
-      await addNotification({ userId: uid, kind: "needs_details", applicationId: id, title: `Answer questions for ${app.job?.company}`, body: "Save your answers and approve a new fill." });
+      await addNotification({ userId: uid, kind: "needs_details", applicationId: id, title: `Answer questions for ${app.job?.company}`, body: pausedAuto ? "Save the remaining answers to continue Auto apply." : "Save your answers and approve a new fill." });
       return Response.json({ ok: true, application: app });
     }
     else if (body.status === "filled") {
