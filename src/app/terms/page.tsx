@@ -4,8 +4,8 @@ export const dynamic = "force-static";
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms of service" updated="19 September 2026">
-      <p>These terms cover your use of Lazy Apply, operated by Vikash Maddi (&quot;we&quot;). By creating an account or connecting an agent to it, you agree to them.</p>
+    <LegalPage title="Terms of service" updated="17 December 2026">
+      <p>These terms cover your use of Lazy Apply. By creating an account or connecting an agent to it, you agree to them.</p>
 
       <h2>What the service does</h2>
       <p>Lazy Apply reads a job posting you link, writes a one-page resume from facts in your profile, renders it as a PDF, and works out answers to the application form from your standing answers. It can hand those to your desktop runner or to an AI agent you connect. The service itself never submits an application.</p>
@@ -34,7 +34,7 @@ export default function Terms() {
       <p>You can stop using the service and delete your data at any time. We may suspend accounts that break these terms or abuse the service or a job board.</p>
 
       <h2>Contact and law</h2>
-      <p>Questions go to <a href="mailto:maddi.vikash@gmail.com">maddi.vikash@gmail.com</a>. These terms are governed by the laws of India, with disputes handled by the courts of Gurugram, Haryana.</p>
+      <p>Questions go to <a href="mailto:hello@lazyapply.online">hello@lazyapply.online</a>. These terms are governed by the laws of India, with disputes handled by the courts of Gurugram, Haryana.</p>
     </LegalPage>
   );
 }

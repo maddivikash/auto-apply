@@ -38,7 +38,7 @@ export function PlanOffer({ plans }: { plans: Plan[] }) {
               <div className="mt-1 flex items-baseline gap-2.5"><span className="display text-[34px]">{p.price}</span><s className="text-[14px] text-faint">{p.regular}</s></div>
               <span className="text-[12.5px] text-muted">100 applications · One-time payment</span>
               {p.href ? <a href={p.href} className="btn-primary mt-5 w-full">Get 100 applications</a>
-                : <a className="btn-primary mt-5 w-full" href={"mailto:maddi.vikash@gmail.com?subject=" + encodeURIComponent("Lazy Apply Pro request " + p.price)}>Request Pro by email</a>}
+                : <a className="btn-primary mt-5 w-full" href={"mailto:hello@lazyapply.online?subject=" + encodeURIComponent("Lazy Apply Pro request " + p.price)}>Request Pro by email</a>}
               <p className="mt-2 text-center text-[11px] text-muted">{p.unit} per application</p>
             </div>
           ))}

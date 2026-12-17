@@ -66,7 +66,7 @@ Read-only tools: get/list applications, get profile, get known answers, get form
 
 **Payments:** free during the beta. Stripe Link per-application pricing can be added later.
 
-**Contact:** maddi.vikash@gmail.com
+**Contact:** hello@lazyapply.online
 
 ## Where this could go
 

@@ -23,6 +23,6 @@ export async function requestSprintAction(_: SprintRequestState, form: FormData)
   if (!r.roles) return { ok: false, error: "Tell us which roles you are applying for." };
   const createdAt = new Date().toISOString();
   await putDoc(`sprint-requests/${createdAt.slice(0, 10)}-${nanoid(6)}.json`, { ...r, createdAt });
-  await emailSprintRequest(process.env.SPRINT_NOTIFY_EMAIL || "maddi.vikash@gmail.com", { ...r, received: createdAt }).catch(() => {});
+  await emailSprintRequest(process.env.SPRINT_NOTIFY_EMAIL || "hello@lazyapply.online", { ...r, received: createdAt }).catch(() => {});
   return { ok: true };
 }

@@ -109,7 +109,7 @@ export default function SprintPage() {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-10 text-[13px] text-muted">
           <Brand />
-          <span><Link className="underline underline-offset-2" href="/privacy">Privacy</Link> · <Link className="underline underline-offset-2" href="/terms">Terms</Link> · maddi.vikash@gmail.com</span>
+          <span><Link className="underline underline-offset-2" href="/privacy">Privacy</Link> · <Link className="underline underline-offset-2" href="/terms">Terms</Link> · hello@lazyapply.online</span>
         </footer>
       </div>
     </main>

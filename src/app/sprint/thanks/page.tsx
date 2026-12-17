@@ -12,7 +12,7 @@ export default function SprintThanks() {
       <h1 className="display mt-10 text-[40px]">Thank you.</h1>
       <p className="mt-4 text-[16px] leading-relaxed text-muted">Once Stripe confirms your payment, we’ll add 100 applications to the account you used at checkout. Refresh your dashboard to see your Pro badge.</p>
       <Link href="/dashboard" className="btn-primary btn-lg mt-10 self-start">Go to applications</Link>
-      <p className="mt-8 text-[13px] text-faint">Questions or a change of plan: maddi.vikash@gmail.com</p>
+      <p className="mt-8 text-[13px] text-faint">Questions or a change of plan: hello@lazyapply.online</p>
     </main>
   );
 }
