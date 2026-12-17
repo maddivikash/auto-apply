@@ -31,7 +31,7 @@ export default async function Landing() {
           <a href="#templates" className="hover:text-fg">Templates</a>
           <Link href="/sprint" className="hover:text-fg">Done for you</Link>
         </nav>
-        <nav className="flex items-center gap-2"><Link href="/sign-in" className="btn-quiet">Sign in</Link><Link href="/sign-up" className="btn-ink">Start free</Link></nav>
+        <nav className="flex items-center gap-2"><Link prefetch={true} href="/sign-in" className="btn-quiet">Sign in</Link><Link prefetch={true} href="/sign-up" className="btn-ink">Start free</Link></nav>
       </header>
 
       {/* Hero: the pitch on the left, one application playing through on the right. */}
@@ -42,7 +42,7 @@ export default async function Landing() {
             <h1 className="display mt-6 text-[42px] sm:text-[56px] xl:text-[64px]">Paste a job link.<br />We do the <span className="serif-i text-accent">applying.</span></h1>
             <p className="mt-6 text-[17.5px] leading-relaxed text-muted">Lazy Apply converts your resume into one tailored for that exact role, fills the application form from answers you gave once, and stops at Submit. You press it.</p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link href="/sign-up" className="btn-primary btn-lg">Start auto-applying</Link>
+              <Link prefetch={true} href="/sign-up" className="btn-primary btn-lg">Start auto-applying</Link>
               <Link href="#how" className="btn-lg inline-flex items-center px-3 text-[15px] text-muted hover:text-fg">Watch it work →</Link>
             </div>
             <ul className="mt-9 grid max-w-md grid-cols-3 gap-4 border-t border-line pt-5 text-[12.5px] text-muted">
@@ -90,7 +90,7 @@ export default async function Landing() {
           <div className="mx-auto w-full max-w-[1120px]">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div><div className="eyebrow">Under the hood</div><h2 className="display mt-3 max-w-xl text-[34px] sm:text-[44px]">From link to Submit, <span className="serif-i">nothing to retype.</span></h2></div>
-              <div className="max-w-xs"><p className="text-[14px] text-muted">The writing is grounded in your profile. The submitting is yours.</p><Link href="/sign-up" className="paper btn-ghost mt-4">Start free</Link></div>
+              <div className="max-w-xs"><p className="text-[14px] text-muted">The writing is grounded in your profile. The submitting is yours.</p><Link prefetch={true} href="/sign-up" className="paper btn-ghost mt-4">Start free</Link></div>
             </div>
             <div className="mt-8 grid gap-3 md:grid-cols-4">
               <Tile n="01" title="Your resume, converted for each job." wide>
@@ -123,7 +123,7 @@ export default async function Landing() {
         <div className="hero-grad navy mx-auto max-w-[1900px] rounded-[22px] px-6 py-20 text-center">
           <h2 className="display mx-auto max-w-2xl text-[38px] sm:text-[50px]">Bring the resume you have. <span className="serif-i text-accent">We&apos;ll take it from there.</span></h2>
           <p className="mx-auto mt-5 max-w-md text-[15.5px] text-muted">Upload it once. It becomes your profile, and every tailored resume is written only from it.</p>
-          <Link href="/sign-up" className="btn-primary btn-lg mt-9">Create your account</Link>
+          <Link prefetch={true} href="/sign-up" className="btn-primary btn-lg mt-9">Create your account</Link>
         </div>
       </section>
 

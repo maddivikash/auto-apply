@@ -2,43 +2,28 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * Shown in place of Clerk's sign-in or sign-up card while Clerk's script and its UI bundle load from
- * clerk.lazyapply.online (about one second on a normal connection, measured from India). It says what is
- * happening instead of drawing a fake form, keeps the real card's footprint so nothing jumps, and after
- * six seconds reloads once by itself; if that did not help, it explains the usual cause and offers a reload.
- */
-export function AuthCardSkeleton({ title, subtitle }: { title: string; subtitle: string }) {
+export function AuthCardSkeleton({ title, failed = false }: { title: string; failed?: boolean }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    // A first load sometimes stalls on one of Clerk's requests and a reload fixes it. Do that once, by
-    // itself, after six seconds; if the reload did not help either, say so instead of looping.
-    const KEY = "la-auth-reloaded";
-    const t = setTimeout(() => {
-      let already = false;
-      try { already = sessionStorage.getItem(KEY) === "1"; if (!already) sessionStorage.setItem(KEY, "1"); } catch { already = true; }
-      if (already) setSlow(true);
-      else window.location.reload();
-    }, 6000);
-    return () => clearTimeout(t);
-  }, []);
+    if (failed) return;
+    // Keep the original authentication request alive even on a slow network.
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [failed]);
+
   return (
-    <div className="w-full max-w-[400px] overflow-hidden rounded-[16px] bg-surface shadow-[var(--ring)]" role="status" aria-live="polite" aria-busy="true">
-      <div className="flex min-h-[380px] flex-col items-center justify-center px-10 py-9 text-center">
-        <div className="text-[17px] font-semibold">{title}</div>
-        <div className="mt-1 text-[13px] text-muted">{subtitle}</div>
-        <svg className="mt-9 h-7 w-7 animate-spin text-accent motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
-          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-        </svg>
-        <p className="mt-4 text-[13.5px] text-muted">{slow ? "Still loading the secure sign-in." : "Loading the secure sign-in…"}</p>
-        {slow && (
-          <p className="mt-3 max-w-[300px] text-[13px] leading-relaxed text-muted">
-            It usually takes a second, and one automatic reload did not help. An ad blocker or privacy extension may be holding back clerk.lazyapply.online: allow it for this site, then{" "}
-            <a href="" onClick={(e) => { e.preventDefault(); window.location.reload(); }} className="font-medium text-fg underline underline-offset-2">reload</a>.
-          </p>
-        )}
+    <div className="w-full max-w-[400px] rounded-[16px] bg-surface px-8 py-10 text-center shadow-[var(--ring)]">
+      <h2 className="text-[17px] font-semibold">{title}</h2>
+      <div role="status" aria-live="polite" className="mt-4 text-sm leading-6 text-muted">
+        {failed ? "We couldn’t connect to the sign-in service." : slow ?
+          "This is taking longer than usual. You can keep waiting or retry." :
+          <span className="inline-flex items-center gap-2"><span aria-hidden className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent motion-reduce:animate-none" />Connecting securely…</span>}
       </div>
+      {(slow || failed) && <>
+        <button type="button" className="btn-primary mt-5" onClick={() => window.location.reload()}>Retry connection</button>
+        <p className="mt-4 text-xs leading-5 text-muted">If this keeps happening, check whether your browser or network blocks clerk.lazyapply.online.</p>
+      </>}
+      <noscript>Enable JavaScript to continue.</noscript>
     </div>
   );
 }
