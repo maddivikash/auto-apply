@@ -28,7 +28,7 @@ for (const q of questions) Object.assign(q,{ source:"user",answer:q.options![0],
 assert(recordAnswers(bank, app));
 for (const q of questions) {
   assert.equal(bankAnswer(bank,q,"Mixpanel","Seattle"),q.answer);
-  assert.equal(bankAnswer(bank,q,"Other","Seattle"),undefined);
+  assert.equal(bankAnswer(bank,q,"Other","Seattle"),q === questions[0] ? q.answer : undefined);
   assert.equal(bankAnswer(bank,{...q,options:["Other"]},"Mixpanel","Seattle"),undefined);
 }
 assert.equal(bankAnswer(bank,questions[0],"Mixpanel","London"),undefined);

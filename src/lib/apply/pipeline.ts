@@ -5,7 +5,7 @@ import { profileAsResume } from "../resume/default";
 import { discoverFormQuestions } from "./form-questions";
 import { draftAnswers } from "./draft";
 import { matchResume } from "../resume/match";
-import { questionStates, withProfileFallback } from "./answers";
+import { questionStates, refreshAnswers, withProfileFallback } from "./answers";
 import { getApplication, saveApplication, saveFile, getProfile, getSettings, addNotification, applyResumeChoice, type Application } from "../store";
 import { Settings } from "../profile/types";
 import { launchBrowser } from "../browser";
@@ -152,6 +152,8 @@ export async function processApplication(userId: string, id: string): Promise<vo
     const keptNote = keptPrevious ? ["The regenerated resume did not score higher than the one you already had, so the previous tailored version was kept. Add a note to Regenerate if you want a specific change regardless of score."] : [];
     app.resumeWarnings = [...result.warnings, ...validate(rendered.resume, profile), ...sparse, ...notice, ...keptNote].filter((w, i, a) => a.indexOf(w) === i);
     await questionsTask;
+    // Another application may have supplied answers during resume generation.
+    refreshAnswers(app, settings, await getBank(userId));
     app.error = undefined;
     app.editedAt = undefined;
     const open = app.questions.filter((q) => q.needsHuman).length;

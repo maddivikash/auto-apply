@@ -1,3 +1,4 @@
+import { singleJobCountry } from "../defaults";
 import { listApplications, saveApplication, type Application } from "../store";
 import type { Settings } from "../profile/types";
 import { ANSWERS_MATTER, refreshAnswers } from "./answers";
@@ -10,13 +11,15 @@ import { getBank, recordAnswers, saveBank, type AnswerBank } from "./bank";
 export async function learnAnswers(userId: string, app: Application, settings: Settings): Promise<AnswerBank> {
   const bank = await getBank(userId);
   if (recordAnswers(bank, app)) await saveBank(userId, bank);
-  await refreshOpenWithBank(userId, settings, bank, app.id);
+  const country = singleJobCountry(app.job?.location);
+  if (country) await refreshOpenWithBank(userId, settings, bank, app.id, country);
   return bank;
 }
 
 /** Re-derive answers on open applications from settings and the bank (optionally skipping one already saved). */
-export async function refreshOpenWithBank(userId: string, settings: Settings, bank?: AnswerBank, skipId?: string) {
+export async function refreshOpenWithBank(userId: string, settings: Settings, bank?: AnswerBank, skipId?: string, country?: string) {
   const b = bank ?? (await getBank(userId));
-  const apps = (await listApplications(userId)).filter((a) => ANSWERS_MATTER(a) && a.id !== skipId);
+  const apps = (await listApplications(userId)).filter((a) => ANSWERS_MATTER(a) && a.id !== skipId &&
+    (!country || singleJobCountry(a.job?.location) === country));
   await Promise.all(apps.filter((a) => refreshAnswers(a, settings, b)).map((a) => saveApplication(a)));
 }

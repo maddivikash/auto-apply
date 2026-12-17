@@ -93,7 +93,7 @@ export async function saveAnswersAction(formData: FormData) {
   await saveApplication(app);
   // Remember these answers and fill the same questions on the other open applications.
   await learnAnswers(userId, app, withProfileFallback(Settings.parse((await getSettings(userId)) ?? {}), await getProfile(userId)));
-  revalidatePath(`/a/${id}`);
+  revalidatePath("/", "layout");
   redirect(`/a/${id}?saved=1`);
 }
 

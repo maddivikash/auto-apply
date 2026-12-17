@@ -68,7 +68,7 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
 
       <section id="saved" className="panel">
         <div className="panel-head">
-          <div><h2 className="text-[15px] font-semibold">Saved from your applications</h2><p className="mt-0.5 text-[12.5px] text-muted">Saved choices about an employer are reused for 30 days at that company. Work authorization choices also require the same job country. You can edit or remove answers here.</p></div>
+          <div><h2 className="text-[15px] font-semibold">Saved from your applications</h2><p className="mt-0.5 text-[12.5px] text-muted">We reuse exact questions on open and future applications in the same job country. Employer-specific answers stay with that company for 30 days.</p></div>
           <span className="meta shrink-0">{banked.length} saved</span>
         </div>
         {banked.length === 0 ? (
@@ -80,7 +80,7 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
                 <li key={key} className="grid gap-2 px-5 py-4 md:grid-cols-[1fr_1.2fr_auto] md:items-start md:gap-5">
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-medium">{e.label}</div>
-                    <div className="meta mt-1">Used for {e.uses.slice(0, 3).map((u) => u.company || "an application").join(", ")}{e.uses.length > 3 ? ` and ${e.uses.length - 3} more` : ""}</div>
+                    <div className="meta mt-1">{e.country || "Country unverified, reuse paused"} · Used for {e.uses.slice(0, 3).map((u) => u.company || "an application").join(", ")}{e.uses.length > 3 ? ` and ${e.uses.length - 3} more` : ""}</div>
                   </div>
                   {e.type === "textarea"
                     ? <textarea name={`bank:${key}`} defaultValue={e.answer} rows={3} className="field text-[13px]" aria-label={e.label} />

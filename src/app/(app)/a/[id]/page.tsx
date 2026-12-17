@@ -1,3 +1,4 @@
+import { singleJobCountry } from "@/lib/defaults";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Camera, Check, PenLine, Upload } from "lucide-react";
@@ -38,6 +39,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
   if (profile && (await repairMatches(app, profile))) await saveApplication(app);
   // Answers follow the current Profile and Answers pages, not the moment the link was pasted.
   if (refreshAnswers(app, withProfileFallback(Settings.parse(settings ?? {}), profile), bank) && (requireAnswers(app) || app.status === "ready")) await saveApplication(app);
+  const answerCountry = singleJobCountry(app.job?.location);
   const waitingForCode = app.status === "code_required" && !app.verificationCode;
   const busy = IN_PROGRESS.includes(app.status) || (app.status === "code_required" && !!app.verificationCode);
   // Filling, submitting and entering the code happen in the local runner; nothing moves if it is not running.
@@ -132,7 +134,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
                   <div className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                     <SubmitButton pending="Saving" className="btn-ghost">Save answers</SubmitButton>
                     {app.questions.some((q) => q.source === "ai" && q.needsHuman) && <><ActionButton action={acceptDraftsAction} id={app.id} pending="Accepting" className="btn-primary h-9">Accept all AI drafts</ActionButton><span className="text-[12.5px] text-muted">Saving also confirms the drafts as shown.</span></>}
-                    {saved && <span className="text-[13px] text-go">Saved.</span>}
+                    {saved && <span className="text-[13px] text-go">{answerCountry ? `Saved. Matching questions on open applications in ${answerCountry} were checked.` : "Saved for this application. The job country is unclear."}</span>}
                   </div>
                 </form>
               )}

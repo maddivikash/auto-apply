@@ -165,3 +165,30 @@ export function needsHuman(label: string, type?: string): boolean {
   if (type === "textarea") return true;
   return /why (do you want|are you interested|us|this role|company)|cover letter|deadline|timeline|tell us|describe|explain|anything else|additional information|personal preferences|address/i.test(label);
 }
+
+// The broad profile matcher treats any trailing state abbreviation as US.
+// Reuse needs stronger evidence and must reject multi-country postings.
+const countryNames = new Map<string, string>();
+const names = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
+for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+  for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+    const name = names.of(a + b);
+    if (name && name !== "Unknown Region") countryNames.set(name.toLowerCase(), name);
+  }
+}
+
+export function singleJobCountry(location?: string): string | undefined {
+  if (!location || /\b(worldwide|global|anywhere|EMEA|APAC|LATAM)\b/i.test(location)) return;
+  const countries = new Set<string>();
+  const place = location.replace(/\bUS\b/g, "United States");
+  for (const part of place.split(/[,;|/()]+|\s+(?:or|and|&|-)\s+/i)) {
+    const explicit = countryNames.get(part.trim().toLowerCase());
+    if (explicit) countries.add(explicit);
+  }
+  for (const [re, country] of COUNTRY_HINTS) {
+    if (re.source.startsWith(",")) continue;
+    if (re.test(place)) countries.add(country);
+  }
+  if (/\bLondon,\s*ON\b/i.test(place)) return;
+  return countries.size === 1 ? [...countries][0] : undefined;
+}
