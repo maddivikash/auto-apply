@@ -56,13 +56,14 @@ export function TopMatches({ jobs, enqueue, connected }: {
               <a className="mt-1 block break-words font-semibold hover:underline" href={job.url} target="_blank" rel="noreferrer">{job.title} <ExternalLink size={13} className="inline" /></a>
               <p className="mt-1 text-sm text-muted">{[job.company, job.location].filter(Boolean).join(" · ")}</p>
             </div>
+            <a href={job.url} target="_blank" rel="noreferrer" className="btn-quiet text-xs">Apply manually</a>
             <button type="button" className="btn-ghost h-9" disabled={busy || queued.includes(job.url)} onClick={() => apply([job])}>
               {queued.includes(job.url) ? "Queued ✓" : "Auto apply"}
             </button>
           </li>
         ))}
       </ul>
-      {!connected && <p className="mb-3 text-sm"><Link className="underline" href="/runner">Connect your runner</Link> to fill and submit. You can queue jobs now.</p>}
+      {!connected && <p className="mb-3 text-sm"><Link className="underline" href="/runner">Connect your runner once per computer</Link> to fill and submit. You can queue jobs now.</p>}
       <div aria-live="polite" className="text-sm">
         {error && <p className="mb-3 text-danger">{error}</p>}
         {queued.length > 0 && <p className="mb-3">{queued.length} queued. <Link className="underline" href="/dashboard">Track applications</Link></p>}

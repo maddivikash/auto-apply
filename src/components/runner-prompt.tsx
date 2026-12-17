@@ -58,7 +58,7 @@ export function RunnerPrompt({ uid, prompt, connected, next, preparing }: {
         <h2 id="runner-heading" className="text-xl font-semibold">Your application is waiting</h2>
         <button type="button" onClick={() => dismiss()} aria-label="Close"><X size={20} /></button>
       </div>
-      <p className="my-4 text-sm leading-6 text-muted">{connected ? "Check that your runner is open on your computer." : "Set up the runner on your computer to fill applications in Chrome."} If you use an AI agent with a browser, you can connect it through MCP instead.</p>
+      <p className="my-4 text-sm leading-6 text-muted">{connected ? "Check that your runner is open on your computer." : "Set up the runner once per computer to fill applications in Chrome."} If you use an AI agent with a browser, you can connect it through MCP instead.</p>
       <div className="grid gap-3">
         <button className="btn-primary" onClick={() => dismiss("/runner")}><Monitor size={16} />{connected ? "Check runner" : "Set up runner"}</button>
         <button className="btn-ghost" onClick={() => dismiss("/connect")}><Plug size={16} />Connect an agent via MCP</button>

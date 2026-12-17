@@ -71,7 +71,7 @@ export function refreshAnswers(app: Application, settings: Settings, bank?: Answ
     if ((q.source === "user" || q.source === "ai") && q.answer) continue;
     // Standing answers and profile facts first; otherwise what the user typed for the same question before.
     let a: { value: string; source: QuestionState["source"] } | null | undefined = answerFor(settings, q.label, q.options, q.type, { jobLocation: app.job?.location });
-    if (!a && bank) { const v = bankAnswer(bank, q, app.job?.company); if (v) a = { value: v, source: "saved" }; }
+    if (!a && bank) { const v = bankAnswer(bank, q, app.job?.company, app.job?.location); if (v) a = { value: v, source: "saved" }; }
     // The resume (and a cover letter, when wanted) are attached by the runner. Any other required upload, such as
     // transcripts or a portfolio, is something only the person can supply: surface it instead of discovering it at Submit.
     const extraUpload = q.type === "file" && q.required && !/resume|\bcv\b|cover letter/i.test(q.label);

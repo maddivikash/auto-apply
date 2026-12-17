@@ -33,9 +33,12 @@ export async function createApplicationAction(formData: FormData) {
   if (!(await getProfile(userId))) redirect("/profile?welcome=1&need=resume");
   const url = String(formData.get("url") || "").trim();
   if (!/^https?:\/\//.test(url)) redirect("/dashboard?error=url");
+  const autoAfterPrep = formData.get("autoSubmit") === "yes";
+  const existing = (await listApplications(userId)).find(a => a.url === url);
+  if (existing) redirect(`/a/${existing.id}`);
   const id = nanoid(10);
   const now = new Date().toISOString();
-  const app: Application = { id, userId, url, createdAt: now, updatedAt: now, status: "queued", questions: [] };
+  const app: Application = { id, userId, url, createdAt: now, updatedAt: now, status: "queued", autoAfterPrep, questions: [] };
   await saveApplication(app);
   scheduleProcessing(userId, id);
   revalidatePath("/", "layout");
@@ -103,6 +106,7 @@ async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
     if (app.status !== "ready") return { ok: false, error: `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.` };
     const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
     if (drafts) return { ok: false, error: `${drafts} AI draft${drafts > 1 ? "s" : ""} still need your confirmation. Edit or accept them first.` };
+    if (app.questions.some(q => q.needsHuman && q.type !== "file")) return { ok: false, error: "Save your answers before approving." };
     if (autoSubmit && (!app.resumePdfUrl || !app.job || openQuestions(app).length)) {
       return { ok: false, error: "Review your resume and finish answering questions before submitting." };
     }
@@ -111,7 +115,7 @@ async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
     await saveApplication(app);
     revalidatePath("/", "layout");
     if (autoSubmit) return { ok: true, message: "Keep the runner open. It will submit this application if all checks pass." };
-    return { ok: true, message: "Approved. The runner on your machine fills the form next; make sure it is running (npx https://lazyapply.online/lazy-apply-0.1.9.tgz, set-up steps on the Runner page)." };
+    return { ok: true, message: "Approved. The runner on your machine fills the form next; make sure it is running (npx https://lazyapply.online/lazy-apply-0.1.10.tgz, set-up steps on the Runner page)." };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not approve." };
   }
@@ -531,12 +535,12 @@ export async function applyTemplateAction(id: string, template: string): Promise
   }
 }
 
-/** Approve a "connect this computer" code from `npx https://lazyapply.online/lazy-apply-0.1.9.tgz`. Reuses the account's runner token if it has one. */
+/** Approve a "connect this computer" code from `npx https://lazyapply.online/lazy-apply-0.1.10.tgz`. Reuses the account's runner token if it has one. */
 export async function approveRunnerLinkAction(code: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
     const found = await linkForCode(code);
-    if (!found) return { ok: false, error: "This code has expired or was already used. Run npx https://lazyapply.online/lazy-apply-0.1.9.tgz again for a new one." };
+    if (!found) return { ok: false, error: "This code has expired or was already used. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz again for a new one." };
     const current = Settings.parse((await getSettings(userId)) ?? {});
     let token = current.runnerToken;
     if (!token || !(await userForRunnerToken(token))) {

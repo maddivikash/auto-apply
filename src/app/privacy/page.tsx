@@ -33,7 +33,7 @@ export default function Privacy() {
       <p>If you connect an AI agent such as Meta Muse, Claude or ChatGPT, it can read and change your profile, answers and applications, and download your tailored PDFs through a link that expires after 24 hours. It cannot see your API key or runner token. You can disconnect it or revoke your key at any time from the Connect page; the agent&apos;s provider has its own privacy policy for what it does with what it reads.</p>
 
       <h2>Retention and deletion</h2>
-      <p>Data stays until you delete it. You can delete any application from the app or through a connected agent, which removes its resume and answers. To delete your whole account and everything in it, email <a href="mailto:maddi.vikash@gmail.com">maddi.vikash@gmail.com</a> from your account address; it is done within 7 days.</p>
+      <p>Data stays until you delete it. You can delete any application from the app or through a connected agent, which removes its resume and answers. To delete your account and stored application data, choose Delete account in Profile. This cannot recall applications already sent to employers or erase local copies. You can also email <a href="mailto:maddi.vikash@gmail.com">maddi.vikash@gmail.com</a> from your account address; it is done within 7 days.</p>
 
       <h2>Your rights</h2>
       <p>You can view and export everything the service holds about you from the Profile, Answers and application pages, or through the API. You can correct it at any time. If you are in the EU, UK or another region with data-protection rights, the same email address handles access, correction, deletion and objection requests.</p>

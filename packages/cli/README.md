@@ -1,7 +1,7 @@
 # lazy-apply
 
 The runner for [Lazy Apply](https://lazyapply.online). It fills the job applications you approve in
-Lazy Apply, in a Chrome window on your own computer, and waits for you to press Submit.
+Lazy Apply, in the background on your own computer. Auto apply submits after checks pass.
 
 ```
 npx lazy-apply
@@ -24,5 +24,4 @@ Needs Node.js 18 or newer and Google Chrome. Works on macOS, Windows and Linux.
 | `npx lazy-apply logout` | Disconnect this computer |
 
 Settings are in `~/.lazy-apply/config.json` and the log in `~/.lazy-apply/runner.log`. Forms are
-filled in a separate Chrome profile (`~/.auto-apply/chrome-profile`), never your everyday one. Nothing is
-ever submitted without your Submit in Lazy Apply.
+filled in a separate Chrome profile (`~/.auto-apply/chrome-profile`), never your everyday one. For manual steps, stop the background runner and run `npx https://lazyapply.online/lazy-apply-0.1.10.tgz start --visible`.

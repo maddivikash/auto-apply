@@ -135,7 +135,7 @@ export function AutoApplyDemo() {
 
       {/* The end of the line */}
       <div className={`mt-3 flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5 transition-colors ${phase === 4 ? "bg-accent-soft" : "bg-surface-2/60"}`}>
-        <span className="text-[12px] text-muted">{phase === 4 ? "Filled on your machine. Nothing is sent until you press Submit." : phase >= 1 ? "Working on it…" : "Paste a link to start"}</span>
+        <span className="text-[12px] text-muted">{phase === 4 ? "Review first mode waits for you to press Submit." : phase >= 1 ? "Working on it…" : "Paste a link to start"}</span>
         <span className={`btn-go h-8 px-3 text-[12.5px] ${phase === 4 ? "animate-pulse" : "opacity-40"}`}>Submit</span>
       </div>
     </div>

@@ -19,8 +19,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const to = settings.notifyEmail || settings.email;
   reportEmailFailuresTo((message) => addNotification({ userId: uid, kind: "info", title: "Notification email not delivered", body: message }));
 
-  if (app.status === "submitted") return Response.json({ ok: true, application: app });
-  const send = app.status === "filling" && body.status === "filled" && !body.error &&
+  if (app.status === "ready" || app.status === "submitted") return Response.json({ ok: true, application: app });
+  const sampleEmail = /@example\.(com|org|net)$/i.test(settings.email.trim());
+  const send = !sampleEmail && app.status === "filling" && body.status === "filled" && !body.error && !body.notes?.some(n => /^(Ticked:|No answer for required:)|acknowledgement/i.test(n)) &&
     !!app.autoSubmitApproval && app.autoSubmitApproval === app.approvedAt &&
     body.checkedApproval === app.approvedAt && !body.questions?.length &&
     !app.questions.some((q) => q.needsHuman);
@@ -39,6 +40,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     app.status = body.status;
     if (send) app.status = "submit_requested";
     else if (body.status === "submitted") { app.submittedAt = new Date().toISOString(); await saveApplication(app); await addNotification({ userId: uid, kind: "submitted", applicationId: id, title: `Submitted to ${app.job?.company}` }); await emailSubmitted(to, app); }
+    else if (body.status === "filled" && app.questions.some(q => q.needsHuman && q.type !== "file")) {
+      await saveApplication(app);
+      await addNotification({ userId: uid, kind: "needs_details", applicationId: id, title: `Answer questions for ${app.job?.company}`, body: "Save your answers and approve a new fill." });
+      return Response.json({ ok: true, application: app });
+    }
     else if (body.status === "filled") {
       // Alert and email once per approval; a re-fill of the same approval only refreshes the screenshot.
       const fresh = !app.filledNotifiedAt || (app.approvedAt && app.approvedAt > app.filledNotifiedAt);

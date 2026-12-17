@@ -163,6 +163,7 @@ export async function approve(userId: string, id: string) {
   if (app.status !== "ready") throw new ApiError(409, `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.`);
   const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
   if (drafts) throw new ApiError(409, `${drafts} AI draft(s) still need the user's confirmation: call accept_drafts or answer_questions first.`);
+  if (app.questions.some(q => q.needsHuman && q.type !== "file")) throw new ApiError(409, "Answer open questions before approval.");
   app.status = "approved"; app.approvedAt = new Date().toISOString();
   await saveApplication(app);
   return summarize(app);

@@ -1,8 +1,8 @@
 /**
  * The answer bank: every answer the user typed on an application form, keyed on the question's
- * wording, so the same question on the next form is already filled. Company-specific questions
- * ("Why Cloudflare?") and accepted AI drafts are never banked: they would be wrong anywhere else.
+ * wording, so the same question on the next form is already filled. Employer choices stay scoped to the employer. Drafts and custom pitches are excluded.
  */
+import { countryOf } from "../defaults";
 import { getDoc, putDoc } from "../docs";
 import type { Application, QuestionState } from "../store";
 
@@ -26,10 +26,26 @@ export function companySpecific(label: string, company?: string): boolean {
   return /\bwhy (do you want|would you like|are you interested|are you excited|us\b|join|this (role|company|team|position))|\bwhat (excites|interests|draws) you (about|to) (us|our|this)|\b(our|this) (company|mission|product|team)\b/i.test(label);
 }
 
+function answerKey(q: Pick<QuestionState, "label" | "options" | "type">, company?: string, location?: string) {
+  const key = bankKey(q.label);
+  if (!key || q.type === "file") return;
+  const regional = /authori[sz]|sponsor|visa|work permit|right to work|eligible to work/i.test(q.label);
+  const specific = companySpecific(q.label, company) || /interview|previously applied|former employee|previous.*employ|worked (at|for|with)|employed by/i.test(q.label);
+  if (!regional && !specific) return key;
+  // Avoid inferring the US from any two-letter suffix (e.g. Toronto, ON).
+  const place = location?.replace(/,\s*US\b/g, ", United States").replace(/,\s*[A-Z]{2}\b/g, "");
+  const countries = new Set(place?.split(/[,;|/]| or /i).map(part => countryOf(part.trim())).filter(Boolean));
+  const country = regional ? (countries.size === 1 ? [...countries][0] : undefined) : "";
+  if (!company?.trim() || !q.options?.length || (regional && !country)) return;
+  return JSON.stringify([company.trim().toLowerCase(), country, q.type, key]);
+}
+
 /** The banked answer for a question, if one fits. A choice question only takes an answer that is one of its options. */
-export function bankAnswer(bank: AnswerBank, q: Pick<QuestionState, "label" | "options" | "type">, company?: string): string | undefined {
-  if (q.type === "file" || companySpecific(q.label, company)) return undefined;
-  const e = bank[bankKey(q.label)];
+export function bankAnswer(bank: AnswerBank, q: Pick<QuestionState, "label" | "options" | "type">, company?: string, location?: string): string | undefined {
+  const key = answerKey(q, company, location);
+  if (!key) return;
+  const e = bank[key];
+  if (key.startsWith("[") && !(Date.parse(e?.updatedAt) > Date.now() - 30 * 86400000)) return;
   if (!e?.answer) return undefined;
   if (q.options?.length) return q.options.find((o) => o.trim().toLowerCase() === e.answer.trim().toLowerCase());
   return e.answer;
@@ -41,8 +57,8 @@ export function recordAnswers(bank: AnswerBank, app: Application): boolean {
   const at = new Date().toISOString();
   const use: BankUse = { appId: app.id, company: app.job?.company || "", title: app.job?.title || "", at };
   for (const q of app.questions) {
-    if (q.source !== "user" || q.fromDraft || !q.answer?.trim() || q.type === "file" || companySpecific(q.label, app.job?.company)) continue;
-    const key = bankKey(q.label);
+    if (q.source !== "user" || q.fromDraft || !q.answer?.trim() || q.type === "file") continue;
+    const key = answerKey(q, app.job?.company, app.job?.location);
     if (!key) continue;
     const prev = bank[key];
     const uses = [use, ...(prev?.uses || []).filter((u) => u.appId !== app.id)].slice(0, 20);

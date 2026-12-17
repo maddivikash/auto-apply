@@ -98,9 +98,31 @@ const delJson = (path: string) => delDoc(path);
 // ---- applications -----------------------------------------------------------
 const appKey = (userId: string, id: string) => `users/${userId}/applications/${id}.json`;
 
-export async function saveApplication(app: Application) { app.updatedAt = new Date().toISOString(); updateWait(app, app.updatedAt); await putJson(appKey(app.userId, app.id), app); }
-export const getApplication = (userId: string, id: string) => getJson<Application>(appKey(userId, id));
-export async function listApplications(userId: string) { return (await listJson<Application>(`users/${userId}/applications/`)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
+export function requireAnswers(app: Application) {
+  if (!["approved", "submit_requested", "filled"].includes(app.status) ||
+      !app.questions.some(q => q.needsHuman && q.type !== "file")) return false;
+  app.status = "ready";
+  delete app.approvedAt;
+  delete app.autoSubmitApproval;
+  return true;
+}
+
+export async function saveApplication(app: Application) {
+  requireAnswers(app);
+  app.updatedAt = new Date().toISOString();
+  updateWait(app, app.updatedAt);
+  await putJson(appKey(app.userId, app.id), app);
+}
+export const getApplication = async (userId: string, id: string) => {
+  const app = await getJson<Application>(appKey(userId, id));
+  if (app) requireAnswers(app);
+  return app;
+};
+export async function listApplications(userId: string) {
+  const apps = await listJson<Application>(`users/${userId}/applications/`);
+  apps.forEach(requireAnswers);
+  return apps.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
 export const deleteApplication = (userId: string, id: string) => delJson(appKey(userId, id));
 
 // ---- profile and settings ---------------------------------------------------

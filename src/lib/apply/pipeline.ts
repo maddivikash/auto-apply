@@ -164,8 +164,12 @@ export async function processApplication(userId: string, id: string): Promise<vo
     await step("ready");
     await addNotification({ userId, kind: open ? "needs_details" : "ready", applicationId: id, title: `Resume ready for ${job.company}`, body: open ? `${open} question${open > 1 ? "s" : ""} need your answer before approval.` : "All form questions have answers. Review and approve." });
     await emailResumeReady(to, app, rendered.pdf, resumeFileName(profile.name));
-    app.emailedAt = new Date().toISOString();
-    await saveApplication(app);
+    // A user may have saved answers or approved while the email was in flight.
+    const latest = await getApplication(userId, id);
+    if (latest?.status === "ready" && latest.updatedAt === app.updatedAt) {
+      latest.emailedAt = new Date().toISOString();
+      await saveApplication(latest);
+    }
   } catch (e) {
     app.error = e instanceof Error ? e.message : String(e);
     await step("failed");

@@ -16,7 +16,7 @@ const HOW = [
   { title: "Paste a job link", body: "Drop in any Greenhouse, Lever or Ashby posting. The job is read from the board itself, and a tailored one-page resume is ready in about a minute.", video: "/how/1-paste.mp4", poster: "/how/1-paste.jpg" },
   { title: "Edit any line, or let AI rewrite it", body: "Change a bullet by hand or ask for a rewrite. The fit score and the keywords you match update as you type, and nothing invents a number you did not give it.", video: "/how/2-edit.mp4", poster: "/how/2-edit.jpg" },
   { title: "Switch templates instantly", body: "Seven ATS-safe layouts. Click one and the page changes on the spot; save and the PDF is rendered in that layout.", video: "/how/3-templates.mp4", poster: "/how/3-templates.jpg" },
-  { title: "Approve, and press Submit yourself", body: "Answers come from what you told us once. A runner on your machine fills the form and stops. Nothing goes out until you press Submit.", video: "/how/4-approve.mp4", poster: "/how/4-approve.jpg" }
+  { title: "Auto apply or review first", body: "Answers come from what you told us once. Set up the runner once per computer. It fills the form and pauses for missing answers.", video: "/how/4-approve.mp4", poster: "/how/4-approve.jpg" }
 ];
 
 export default async function Landing() {
@@ -40,7 +40,7 @@ export default async function Landing() {
           <div className="rise min-w-0 max-w-xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-line-strong px-3 py-1.5 text-[13px] text-muted"><span className="h-1.5 w-1.5 rounded-full bg-accent pulse-soft" />Auto-apply for Greenhouse, Lever and Ashby</span>
             <h1 className="display mt-6 text-[42px] sm:text-[56px] xl:text-[64px]">Paste a job link.<br />We do the <span className="serif-i text-accent">applying.</span></h1>
-            <p className="mt-6 text-[17.5px] leading-relaxed text-muted">Lazy Apply converts your resume into one tailored for that exact role, fills the application form from answers you gave once, and stops at Submit. You press it.</p>
+            <p className="mt-6 text-[17.5px] leading-relaxed text-muted">Lazy Apply converts your resume into one tailored for that exact role, fills the application form from answers you gave once, and submits when checks pass. You can choose Review first.</p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link prefetch={true} href="/sign-up" className="btn-primary btn-lg">Start auto-applying</Link>
               <Link href="#how" className="btn-lg inline-flex items-center px-3 text-[15px] text-muted hover:text-fg">Watch it work →</Link>
@@ -73,7 +73,7 @@ export default async function Landing() {
               <p className="max-w-xs text-[14px] text-muted">Roles come straight from each company&apos;s own job board, refreshed every six hours.</p>
             </div>
             <ul className="mt-10 grid border-t border-fg/70 sm:grid-cols-3">
-              {[["130+", "company boards watched for new roles", true], ["~60s", "from pasting a link to a resume ready to review", false], ["0", "applications sent without your Submit", false]].map(([n, label, blue]) => (
+              {[["130+", "company boards watched for new roles", true], ["~60s", "from pasting a link to a resume ready to review", false], ["1", "runner setup per computer", false]].map(([n, label, blue]) => (
                 <li key={String(label)} className="border-line-strong py-6 sm:border-l sm:px-6 sm:first:border-l-0 sm:first:pl-0">
                   <div className={`display text-[64px] sm:text-[80px] ${blue ? "text-accent" : ""}`}>{n}</div>
                   <div className="mt-2 max-w-[220px] text-[14px] text-muted">{label}</div>
@@ -90,7 +90,7 @@ export default async function Landing() {
           <div className="mx-auto w-full max-w-[1120px]">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div><div className="eyebrow">Under the hood</div><h2 className="display mt-3 max-w-xl text-[34px] sm:text-[44px]">From link to Submit, <span className="serif-i">nothing to retype.</span></h2></div>
-              <div className="max-w-xs"><p className="text-[14px] text-muted">The writing is grounded in your profile. The submitting is yours.</p><Link prefetch={true} href="/sign-up" className="paper btn-ghost mt-4">Start free</Link></div>
+              <div className="max-w-xs"><p className="text-[14px] text-muted">The writing is grounded in your profile. You choose how to submit.</p><Link prefetch={true} href="/sign-up" className="paper btn-ghost mt-4">Start free</Link></div>
             </div>
             <div className="mt-8 grid gap-3 md:grid-cols-4">
               <Tile n="01" title="Your resume, converted for each job." wide>
@@ -99,7 +99,7 @@ export default async function Landing() {
               <Tile n="02" title="Scored before you send it.">
                 <div className="mt-4 flex items-center gap-3"><ScoreRing value={28} size={76} tone="var(--accent)" label="Keyword match" /><p className="text-[12.5px] leading-relaxed text-muted">Keyword match, as an ATS reads it. Raised by picking your most relevant work, not by copying the ad.</p></div>
               </Tile>
-              <Tile n="03" title="Filled on your machine." accent><p className="mt-3 text-[13px] leading-relaxed text-white/80">A visible browser window types the answers, attaches the PDF and stops. You press Submit.</p></Tile>
+              <Tile n="03" title="Filled on your machine." accent><p className="mt-3 text-[13px] leading-relaxed text-white/80">Chrome works in the background, types the answers, attaches the PDF and submits if you chose Auto apply and all checks pass.</p></Tile>
               <Tile n="04" title="See which keywords land." wide>
                 <div className="mt-4 flex flex-wrap gap-1.5">{["FastAPI", "Kubernetes", "SQS", "React", "PostgreSQL"].map((k) => <span key={k} className="chip bg-go-soft text-go"><Check size={11} strokeWidth={3} />{k}</span>)}<span className="chip border border-dashed border-line-strong text-muted">gRPC</span><span className="chip border border-dashed border-line-strong text-muted">Terraform</span></div>
               </Tile>

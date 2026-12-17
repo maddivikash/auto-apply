@@ -1,18 +1,18 @@
+import { ApplicationForm } from "@/components/application-form";
 import Link from "next/link";
 import { Upload } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { listApplications, getProfile, getSettings, saveApplication } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
+import { requireAnswers } from "@/lib/store";
 import { refreshAnswers, withProfileFallback } from "@/lib/apply/answers";
 import { markStale } from "@/lib/apply/stale";
 import { summarize, openQuestions } from "@/lib/stats";
-import { createApplicationAction, approveAllAction, submitAllAction, chooseResumeAction, retryFailedAction } from "../../actions";
+import { approveAllAction, submitAllAction, chooseResumeAction, retryFailedAction } from "../../actions";
 import { ActionButton } from "@/components/action-button";
 import { ResumeToggle } from "@/components/resume-toggle";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { StatusBadge, StageTrack } from "@/components/status";
-import { LinkInput } from "@/components/link-input";
-import { SubmitButton } from "@/components/submit-button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { getBank } from "@/lib/apply/bank";
@@ -38,7 +38,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   await Promise.all(apps.filter((a) => markStale(a)).map((a) => saveApplication(a)));
   // Scores written as 0 by the old template-switch bug are repaired here too, not only when the application is opened.
   if (profile) await Promise.all(apps.map(async (a) => { if (await repairMatches(a, profile).catch(() => false)) await saveApplication(a); }));
-  for (const a of apps) refreshAnswers(a, known, bank);
+  await Promise.all(apps.filter(a => refreshAnswers(a, known, bank) && requireAnswers(a)).map(saveApplication));
   const s = summarize(apps);
   const counts: { label: string; n: number; tone: string }[] = [
     { label: "awaiting your Submit", n: s.awaitingSubmit, tone: "bg-signal" },
@@ -63,11 +63,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {profile ? (
         <section className="relative">
           <div className="glow pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 opacity-60" aria-hidden />
-          <form action={createApplicationAction} className="panel lift flex flex-col gap-2 p-2 md:flex-row">
-            <LinkInput large />
-            <SubmitButton pending="Starting" className="btn-primary h-12 px-5">Prepare application</SubmitButton>
-          </form>
-          <p className="mt-2.5 px-1 text-[13px] text-muted">{error === "url" ? <span className="text-danger">That was not a link. Paste the full job URL, starting with https.</span> : "You get an email and a notification here when the resume is ready, usually within a minute."}</p>
+          <ApplicationForm />
+          <p className="mt-2.5 px-1 text-[13px] text-muted">{error === "url" ? <span className="text-danger">That was not a link. Paste the full job URL, starting with https.</span> : "Auto apply lets your runner fill and submit if all checks pass. Uncheck to review first."}</p>
         </section>
       ) : (
         <section className="panel-pad flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">

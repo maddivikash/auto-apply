@@ -1,5 +1,6 @@
 import { FileUp } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
+import { DeleteAccount } from "@/components/delete-account";
 import { EraseProfile } from "@/components/erase-profile";
 import { hasResume } from "@/lib/profile/erase";
 import { getProfile, listApplications } from "@/lib/store";
@@ -49,6 +50,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       {profile && !profile.gender && <p className="rounded-[var(--radius-ctl)] bg-signal-soft px-4 py-3 text-[13.5px] text-signal">Gender is missing. Forms ask it as a voluntary question; pick a value or &quot;Prefer not to say&quot; under Contact, then save.</p>}
       {profile ? <ProfileEditor initial={profile} /> : <section className="panel px-6 py-16 text-center text-[13.5px] text-muted">No profile yet. Upload a resume above and every section appears here for editing.</section>}
       <EraseProfile items={items} hasProfile={!!profile} />
+      <DeleteAccount uid={uid} />
     </div>
   );
 }

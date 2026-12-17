@@ -23,7 +23,7 @@ async function connection(uid: string) {
   const detail = online
     ? `Last seen ${ago(age)}, from ${where(seen!.client)}. Approved applications are filled automatically.`
     : seen ? `Last seen ${ago(age)}. Start it again with the command below, or turn on automatic start so this never happens.`
-      : "Run the command below once. This page updates on its own when it connects. Already set it up for another Lazy Apply account on this computer? Run npx https://lazyapply.online/lazy-apply-0.1.9.tgz switch instead.";
+      : "Run the command below once. This page updates on its own when it connects. Already set it up for another Lazy Apply account on this computer? Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz switch instead.";
   return { online, title, detail };
 }
 
@@ -34,7 +34,7 @@ export default async function RunnerPage() {
   return (
     <div className="space-y-6">
       <AutoRefresh seconds={online ? 60 : 10} />
-      <PageHeader title="Runner" description="Forms are filled by a small program on your own computer, in a Chrome window you can watch. Choose Fill and submit for automatic submission on a reviewed job, or approve filling only to check a screenshot first." />
+      <PageHeader title="Runner" description="Set up the runner once per computer. Keep it running and your computer awake. Auto apply submits when checks pass. Choose Review first to check the form yourself." />
 
       <section className="panel flex items-center gap-4 p-5 md:px-6">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${online ? "bg-go-soft text-go" : "bg-surface-2 text-faint"}`}>{online ? <CheckCircle2 size={20} /> : <CircleDashed size={20} />}</span>
@@ -47,13 +47,13 @@ export default async function RunnerPage() {
       <section className="panel grid gap-6 p-5 md:grid-cols-[200px_1fr] md:p-6">
         <div><h2 className="text-[15px] font-semibold">Set up in one step</h2><p className="mt-1 text-[12.5px] leading-relaxed text-muted">Needs Node.js 18 or newer and Google Chrome. Works on macOS, Windows and Linux.</p></div>
         <div className="space-y-4">
-          <div><p className="mb-2 text-[13.5px]">Open Terminal and run:</p><CopyField value="npx https://lazyapply.online/lazy-apply-0.1.9.tgz" label="Command" /></div>
+          <div><p className="mb-2 text-[13.5px]">Open Terminal and run:</p><CopyField value="npx https://lazyapply.online/lazy-apply-0.1.10.tgz" label="Command" /></div>
           <ol className="space-y-2.5 text-[13.5px] text-muted">
             <li className="flex gap-3"><span className="mono text-faint">1</span><span>Your browser opens on Lazy Apply. Check the code matches your terminal and press <span className="text-fg">Connect this computer</span>. No token to copy.</span></li>
             <li className="flex gap-3"><span className="mono text-faint">2</span><span>Answer <span className="text-fg">yes</span> to starting automatically. From then on it runs in the background whenever you log in, using this version.</span></li>
-            <li className="flex gap-3"><span className="mono text-faint">3</span><span>That is all. Approve an application here and watch the form fill in Chrome.</span></li>
+            <li className="flex gap-3"><span className="mono text-faint">3</span><span>Chrome fills in the background without switching windows. To watch or handle a manual step, stop the background runner and run the same command with start --visible.</span></li>
           </ol>
-          <p className="text-[12.5px] text-muted">Later: <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.9.tgz status</code> shows what it is doing, <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.9.tgz switch</code> moves it to a different account, and <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.9.tgz autostart off</code> stops the automatic start.</p>
+          <p className="text-[12.5px] text-muted">Later: <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.10.tgz status</code> shows what it is doing, <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.10.tgz switch</code> moves it to a different account, and <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.10.tgz autostart off</code> stops the automatic start.</p>
         </div>
       </section>
 

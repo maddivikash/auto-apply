@@ -68,7 +68,7 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
 
       <section id="saved" className="panel">
         <div className="panel-head">
-          <div><h2 className="text-[15px] font-semibold">Saved from your applications</h2><p className="mt-0.5 text-[12.5px] text-muted">Every answer you typed on a form. When another form asks the same question, it is filled from here. Questions about one company, and AI drafts, are never reused.</p></div>
+          <div><h2 className="text-[15px] font-semibold">Saved from your applications</h2><p className="mt-0.5 text-[12.5px] text-muted">Saved choices about an employer are reused for 30 days at that company. Work authorization choices also require the same job country. You can edit or remove answers here.</p></div>
           <span className="meta shrink-0">{banked.length} saved</span>
         </div>
         {banked.length === 0 ? (

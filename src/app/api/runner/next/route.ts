@@ -20,5 +20,5 @@ export async function GET(req: Request) {
     const bank = await getBank(uid);
     await Promise.all(work.filter((a) => refreshAnswers(a, merged, bank)).map((a) => saveApplication(a)));
   }
-  return Response.json({ work, settings: merged });
+  return Response.json({ work: work.filter(a => a.status !== "ready"), settings: merged });
 }

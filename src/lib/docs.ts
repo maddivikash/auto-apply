@@ -11,7 +11,7 @@
  * Files (PDFs, screenshots) always live in Blob; see store.ts.
  */
 import { put, list, del } from "@vercel/blob";
-import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, unlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync, unlinkSync } from "node:fs";
 import { join, dirname } from "node:path";
 
 export type Backend = "turso" | "blob" | "fs";
@@ -151,8 +151,14 @@ export async function listDocPaths(prefix: string): Promise<string[]> {
       return rows.map((r) => text(r[0]));
     }
     case "blob": {
-      const { blobs } = await list({ prefix, limit: 1000 });
-      return blobs.filter((b) => b.pathname.endsWith(".json")).map((b) => b.pathname);
+      const paths: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await list({ prefix, cursor, limit: 500 });
+        paths.push(...page.blobs.filter(b => b.pathname.endsWith(".json")).map(b => b.pathname));
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor);
+      return paths;
     }
     default: {
       const dir = join(LOCAL_DIR, prefix);
@@ -258,4 +264,46 @@ export async function eraseResumeFiles(uid: string, ids: Set<string> | "all") {
       if (selected(prefix + file)) unlinkSync(join(dir, file));
     }
   }
+}
+
+/** Erase only the authenticated user's namespace and indexes pointing to it. */
+export async function eraseAccountData(uid: string, verifiedEmails: string[]) {
+  if (!/^[\w-]+$/.test(uid)) throw new Error("Invalid account");
+  const prefix = `users/${uid}/`;
+  const active = await scanDocs(prefix + "applications/", ["status"]);
+  if (active.some(a => ["queued","fetching","tailoring","rendering","filling","submit_requested"].includes(a.fields.status || "") &&
+      Date.now() - Date.parse(a.updatedAt) < 360000)) return false;
+
+  for (const root of ["runner-tokens/", "api-keys/", "runner-links/"]) {
+    for (const { path, fields } of await scanDocs(root, ["userId", "code"])) {
+      if (fields.userId !== uid) continue;
+      if (root === "runner-links/" && fields.code && /^[A-Z0-9]+$/.test(fields.code)) {
+        const key = `runner-link-codes/${fields.code}.json`;
+        const link = await getDoc<{ secret: string }>(key);
+        if (link && path === root + link.secret + ".json") await delDoc(key);
+      }
+      await delDoc(path);
+    }
+  }
+  const emails = new Set(verifiedEmails.map(e => e.trim().toLowerCase()).filter(Boolean));
+  if (emails.size) for (const entry of await scanDocs("sprint-requests/", ["email"])) {
+    if (emails.has(entry.fields.email?.trim().toLowerCase() || "")) await delDoc(entry.path);
+  }
+  if (backend() === "turso") {
+    await turso(["files", "docs"].map(table => ({
+      sql: `DELETE FROM ${table} WHERE path >= ? AND path < ?`, args: prefixRange(prefix)
+    })));
+  } else if (backend() === "blob") {
+    const urls: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix, cursor, limit: 500 });
+      urls.push(...page.blobs.map(b => b.url));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    for (let i = 0; i < urls.length; i += 100) await del(urls.slice(i, i + 100));
+  } else {
+    rmSync(join(LOCAL_DIR, prefix), { recursive: true, force: true });
+  }
+  return true;
 }

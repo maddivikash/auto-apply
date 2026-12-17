@@ -1,3 +1,4 @@
+import { ApplicationForm } from "@/components/application-form";
 import { TopMatches } from "@/components/top-matches";
 import { listApplications, saveApplication } from "@/lib/store";
 import { scheduleProcessing } from "@/lib/apply/schedule";
@@ -10,7 +11,7 @@ import { Settings } from "@/lib/profile/types";
 import { withProfileFallback } from "@/lib/apply/answers";
 import { allCompanies, allListings, rankListings, fieldsOf, JOB_FIELDS, type JobField } from "@/lib/jobs/boards";
 import type { Board } from "@/lib/jobs/fetch";
-import { createApplicationAction, addCompanyAction, setSearchCountryAction } from "../../actions";
+import { addCompanyAction, setSearchCountryAction } from "../../actions";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { AutoSubmitForm, FilterLink, FilterProvider, PendingRegion } from "@/components/auto-submit-form";
@@ -99,7 +100,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
         <p className="mt-1 text-sm text-muted">Scores show how closely job titles match your roles and skills. Check the posting for full requirements.</p></div>
         <Link className="btn-ghost h-9" href="/profile">Review profile</Link>
       </div>}
-      {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Start application, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
+      {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Auto apply, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
       {needsCountry && (
         <form action={setSearchCountryAction} className="flex flex-col gap-3 border border-line-strong bg-surface p-4 md:flex-row md:items-center md:px-5">
           <div className="flex items-start gap-3 md:flex-1">
@@ -167,9 +168,9 @@ export default async function Discover({ searchParams }: { searchParams: Promise
                   {!!l.fit?.hits.length && <p className="mt-1 text-xs text-muted">Matched on {l.fit.hits.slice(0, 5).join(" · ")}</p>}
                   <div className="meta mt-1 flex flex-wrap items-center gap-x-3"><span className="truncate">{l.location || (l.remote ? "Remote" : "Location not listed")}</span><span>{BOARD_NAME[l.board]}</span>{fieldsOf(l.title).map((f) => <span key={f} className={f === field ? "text-accent" : ""}>{JOB_FIELDS.find((x) => x.id === f)!.label}</span>)}{l.postedAt && <span>{new Date(l.postedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}</div>
                 </div>
-                <a href={l.url} target="_blank" rel="noreferrer" className="btn-quiet h-8 text-[12.5px]"><ExternalLink size={13} /> Posting</a>
+                <a href={l.url} target="_blank" rel="noreferrer" className="btn-quiet h-8 text-[12.5px]"><ExternalLink size={13} /> Apply manually</a>
                 {profile
-                  ? <form action={createApplicationAction}><input type="hidden" name="url" value={l.url} /><SubmitButton pending="Preparing" className="btn-ghost h-8 text-[12.5px]">Start application</SubmitButton></form>
+                  ? <ApplicationForm url={l.url} />
                   : <button type="button" disabled title="Upload your resume first: every application is written from it" className="btn-ghost h-8 cursor-not-allowed text-[12.5px] opacity-40">Prepare</button>}
               </li>
             ))}
