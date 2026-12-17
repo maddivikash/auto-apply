@@ -1,6 +1,8 @@
 import { FileUp } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
-import { getProfile } from "@/lib/store";
+import { EraseProfile } from "@/components/erase-profile";
+import { hasResume } from "@/lib/profile/erase";
+import { getProfile, listApplications } from "@/lib/store";
 import { importResumeAction } from "../../actions";
 import { ProfileEditor } from "@/components/profile-editor";
 import { SubmitButton } from "@/components/submit-button";
@@ -9,15 +11,19 @@ import { PageHeader } from "@/components/page-header";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; imported?: string; mode?: string; welcome?: string; need?: string; missing?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ erased?: string; error?: string; saved?: string; imported?: string; mode?: string; welcome?: string; need?: string; missing?: string }> }) {
   const uid = await requireUserId();
-  const { error, saved, imported, mode, welcome, need, missing } = await searchParams;
-  const profile = await getProfile(uid);
+  const { erased, error, saved, imported, mode, welcome, need, missing } = await searchParams;
+  const [profile, apps] = await Promise.all([getProfile(uid), listApplications(uid)]);
+  const items = apps.filter(hasResume).map(a => ({
+    id: a.id, label: [a.job?.company, a.job?.title || a.url, a.createdAt.slice(0, 10)].filter(Boolean).join(" · ")
+  }));
   const errorText = error === "file" ? "Choose a file first." : error === "empty" ? "That file had no readable text. Try a text-based PDF." : error ? decodeURIComponent(error) : null;
   return (
     <div className="space-y-8">
       <PageHeader title={!profile ? (welcome ? "Welcome. Start with your resume." : "Start with your resume.") : "Profile"} description="The only source of facts for every tailored resume. Nothing that is not here can appear in an application. Upload one or several resumes to build it, then edit anything." />
       {need === "resume" && !profile && <p className="rounded-[var(--radius-ctl)] bg-accent-soft px-4 py-3 text-[13.5px]">Upload your resume first. Every application is written from it, so there is nothing to prepare until your profile exists.</p>}
+      {erased && <p role="status" className="text-sm text-go">Selected data deleted.</p>}
       <section id="import" className={`panel-pad ${!profile ? "border-dashed" : ""}`}>
         <form action={importResumeAction} className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -42,6 +48,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </section>
       {profile && !profile.gender && <p className="rounded-[var(--radius-ctl)] bg-signal-soft px-4 py-3 text-[13.5px] text-signal">Gender is missing. Forms ask it as a voluntary question; pick a value or &quot;Prefer not to say&quot; under Contact, then save.</p>}
       {profile ? <ProfileEditor initial={profile} /> : <section className="panel px-6 py-16 text-center text-[13.5px] text-muted">No profile yet. Upload a resume above and every section appears here for editing.</section>}
+      <EraseProfile items={items} hasProfile={!!profile} />
     </div>
   );
 }

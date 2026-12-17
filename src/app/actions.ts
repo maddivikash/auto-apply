@@ -590,3 +590,17 @@ export async function approveRunnerLinkAction(code: string): Promise<ActionResul
     return { ok: false, error: e instanceof Error ? e.message : "Could not connect this computer." };
   }
 }
+
+export async function eraseDataAction(data: FormData): Promise<ActionResult> {
+  const uid = await requireUserId();
+  if (data.get("confirm") !== "delete") return { ok: false, error: "Confirm the deletion first." };
+  try {
+    const { eraseSelected } = await import("@/lib/profile/erase");
+    const error = await eraseSelected(uid, data.has("profile"), data.has("all"), data.getAll("resumeId").map(String));
+    if (error) return { ok: false, error };
+  } catch {
+    return { ok: false, error: "Deletion may be incomplete. Refresh and retry the remaining items." };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

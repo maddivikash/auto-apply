@@ -124,8 +124,16 @@ export async function listDocs<T>(prefix: string): Promise<T[]> {
       return rows.map((r) => JSON.parse(text(r[0])) as T);
     }
     case "blob": {
-      const { blobs } = await list({ prefix, limit: 500 });
-      return Promise.all(blobs.filter((b) => b.pathname.endsWith(".json")).map(async (b) => (await fetch(`${b.url}?t=${Date.now()}`, { cache: "no-store" })).json() as Promise<T>));
+      const docs: T[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await list({ prefix, cursor, limit: 500 });
+        const batch = await Promise.all(page.blobs.filter(b => b.pathname.endsWith(".json")).map(async b =>
+          (await fetch(`${b.url}?t=${Date.now()}`, { cache: "no-store" })).json() as Promise<T>));
+        docs.push(...batch);
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor);
+      return docs;
     }
     default: {
       const dir = join(LOCAL_DIR, prefix);
@@ -215,4 +223,39 @@ export async function getFile(path: string): Promise<{ data: Uint8Array; content
   }
   const p = join(LOCAL_DIR, path);
   return existsSync(p) ? { contentType: path.endsWith(".pdf") ? "application/pdf" : "image/png", data: new Uint8Array(readFileSync(p)) } : null;
+}
+
+/** Remove every saved version, including superseded PDFs no longer referenced by a variant. */
+export async function eraseResumeFiles(uid: string, ids: Set<string> | "all") {
+  if (!/^[\w-]+$/.test(uid)) throw new Error("Invalid account");
+  const prefix = `users/${uid}/resumes/`;
+  const selected = (path: string) => {
+    if (!path.startsWith(prefix) || !path.endsWith(".pdf")) return false;
+    if (ids === "all") return true;
+    const base = path.slice(prefix.length, -4);
+    return ids.has(base) || ids.has(base.replace(/-full$/, "")) ||
+      ids.has(base.replace(/-(?:full|tailored)-[a-z0-9]+$/, ""));
+  };
+  if (backend() === "turso") {
+    const [rows] = await turso([{ sql: "SELECT path FROM files WHERE path >= ? AND path < ?", args: prefixRange(prefix) }]);
+    const paths = rows.map(r => text(r[0])).filter(selected);
+    for (let i = 0; i < paths.length; i += 80) {
+      const args = paths.slice(i, i + 80).map(path => arg(path));
+      await turso([{ sql: `DELETE FROM files WHERE path IN (${args.map(() => "?").join(",")})`, args }]);
+    }
+  } else if (backend() === "blob") {
+    let cursor: string | undefined;
+    const urls: string[] = [];
+    do {
+      const page = await list({ prefix, cursor, limit: 500 });
+      urls.push(...page.blobs.filter(b => selected(b.pathname)).map(b => b.url));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    for (let i = 0; i < urls.length; i += 100) await del(urls.slice(i, i + 100));
+  } else {
+    const dir = join(LOCAL_DIR, prefix);
+    if (existsSync(dir)) for (const file of readdirSync(dir)) {
+      if (selected(prefix + file)) unlinkSync(join(dir, file));
+    }
+  }
 }
