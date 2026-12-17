@@ -2,6 +2,7 @@
  * The app's state, as JSON documents namespaced per user (see docs.ts for the backends), plus
  * binary files (PDFs, screenshots) in Vercel Blob.
  */
+import { updateWait, waitState, includeReminders } from "./runner-wait";
 import { put } from "@vercel/blob";
 import { readFileSync } from "node:fs";
 import { nanoid } from "nanoid";
@@ -63,6 +64,7 @@ export type Application = {
   revisionNotes?: string;
   questions: QuestionState[];
   emailedAt?: string;
+  runnerWaitSince?: string;
   approvedAt?: string;
   autoSubmitApproval?: string;
   autoAfterPrep?: boolean;
@@ -81,7 +83,7 @@ export type Notification = {
   id: string;
   userId: string;
   createdAt: string;
-  kind: "ready" | "needs_details" | "filled" | "code_required" | "submitted" | "failed" | "unsupported" | "info";
+  kind: "runner_wait" | "ready" | "needs_details" | "filled" | "code_required" | "submitted" | "failed" | "unsupported" | "info";
   title: string;
   body?: string;
   applicationId?: string;
@@ -96,7 +98,7 @@ const delJson = (path: string) => delDoc(path);
 // ---- applications -----------------------------------------------------------
 const appKey = (userId: string, id: string) => `users/${userId}/applications/${id}.json`;
 
-export async function saveApplication(app: Application) { app.updatedAt = new Date().toISOString(); await putJson(appKey(app.userId, app.id), app); }
+export async function saveApplication(app: Application) { app.updatedAt = new Date().toISOString(); updateWait(app, app.updatedAt); await putJson(appKey(app.userId, app.id), app); }
 export const getApplication = (userId: string, id: string) => getJson<Application>(appKey(userId, id));
 export async function listApplications(userId: string) { return (await listJson<Application>(`users/${userId}/applications/`)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
 export const deleteApplication = (userId: string, id: string) => delJson(appKey(userId, id));
@@ -122,13 +124,16 @@ export const deleteApiKey = (key: string) => delJson(`api-keys/${key}.json`);
 export async function addNotification(n: Omit<Notification, "id" | "createdAt" | "read">) {
   // One live alert per kind and application: a repeat replaces the unread one instead of stacking.
   if (n.applicationId) {
-    const dup = (await listNotifications(n.userId)).find((x) => !x.read && x.kind === n.kind && x.applicationId === n.applicationId);
+    const dup = (await listJson<Notification>(`users/${n.userId}/notifications/`)).find((x) => !x.read && x.kind === n.kind && x.applicationId === n.applicationId);
     if (dup) { await putJson(`users/${n.userId}/notifications/${dup.id}.json`, { ...dup, ...n, createdAt: new Date().toISOString() }); return; }
   }
   const full: Notification = { ...n, id: nanoid(10), createdAt: new Date().toISOString(), read: false };
   await putJson(`users/${n.userId}/notifications/${full.id}.json`, full);
 }
-export const listNotifications = cache(async (userId: string) => (await listJson<Notification>(`users/${userId}/notifications/`)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+export const listNotifications = cache(async (userId: string) => {
+  const [notes, state] = await Promise.all([listJson<Notification>(`users/${userId}/notifications/`), waitState(userId)]);
+  return includeReminders(userId, notes, state.waiting);
+});
 export async function markNotificationsRead(userId: string, ids?: string[]) {
   const all = await listNotifications(userId);
   await Promise.all(all.filter((n) => !n.read && (!ids || ids.includes(n.id))).map((n) => putJson(`users/${userId}/notifications/${n.id}.json`, { ...n, read: true })));

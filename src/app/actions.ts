@@ -565,3 +565,9 @@ export async function eraseDataAction(data: FormData): Promise<ActionResult> {
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+export async function dismissRunnerPrompt() {
+  const uid = await requireUserId();
+  const { putDoc } = await import("@/lib/docs");
+  await putDoc(`users/${uid}/runner-prompt.json`, { dismissedAt: new Date().toISOString() });
+}

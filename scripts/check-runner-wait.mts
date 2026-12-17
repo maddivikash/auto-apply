@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { includeReminders, updateWait, WAIT_MS } from "../src/lib/runner-wait";
+import type { Application } from "../src/lib/store";
+
+const app = { status: "approved" } as Application;
+const start = "2026-12-01T12:00:00Z";
+updateWait(app, start);
+updateWait(app, "2026-12-01T12:01:00Z");
+assert.equal(app.runnerWaitSince, start);
+const due = Date.parse(start) + WAIT_MS;
+const waiting = [{ id: "demo", company: "Example", due, status: "approved" }];
+assert.equal(includeReminders("demo", [], waiting, due - 1).length, 0);
+const first = includeReminders("demo", [], waiting, due);
+assert.equal(first.length, 1);
+assert.equal(first[0].read, false);
+first[0].read = true;
+assert.deepEqual(includeReminders("demo", first, waiting, due + 1000), first);
+assert.deepEqual(includeReminders("demo", first, [], due + 1000), []);
+app.status = "submitted";
+updateWait(app, start);
+assert.equal(app.runnerWaitSince, undefined);
+app.status = "code_required";
+updateWait(app, start);
+assert.equal(app.runnerWaitSince, undefined);
+app.verificationCode = "test";
+updateWait(app, start);
+assert.equal(app.runnerWaitSince, start);
+console.log("PASS runner wait timing, read state, deduplication, completion and code handoff");

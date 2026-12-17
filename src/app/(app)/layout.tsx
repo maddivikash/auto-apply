@@ -1,4 +1,8 @@
 import { ResumeWelcome } from "@/components/resume-welcome";
+import { RunnerPrompt } from "@/components/runner-prompt";
+import { waitState } from "@/lib/runner-wait";
+import { runnerSeen } from "@/lib/runner-link";
+import { getDoc } from "@/lib/docs";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -26,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <ClerkShell>
     <div className="relative flex min-h-screen bg-bg animate-[fade-in_0.35s_ease-out_both]">
+      <Suspense fallback={null}><RunnerGate uid={uid} /></Suspense>
       <Suspense fallback={null}><PlanOfferGate uid={uid} /></Suspense>
       <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-line bg-bg px-4 py-5 md:flex">
         <Link href="/dashboard" className="w-fit px-1.5 py-1"><Brand /></Link>
@@ -98,4 +103,16 @@ async function PlanOfferGate({ uid }: { uid: string }) {
   const apps = await listApplications(uid);
   if (apps.filter((a) => a.status === "submitted").length < FREE_APPLICATIONS) return null;
   return <PlanOffer plans={PLANS} dismiss={dismissPlanOfferAction} />;
+}
+
+async function RunnerGate({ uid }: { uid: string }) {
+  const { waiting, preparing, now } = await waitState(uid);
+  const upcoming = waiting.filter(w => w.due > now).map(w => w.due - now);
+  const next = upcoming.length ? Math.min(...upcoming) : null;
+  const [seen, dismissed, settings] = waiting.length ? await Promise.all([
+    runnerSeen(uid), getDoc(`users/${uid}/runner-prompt.json`), getSettings(uid)
+  ]) : [null, null, null];
+  const offline = !seen || now - seen.at >= 180000;
+  const prompt = !dismissed && waiting.some(w => w.due <= now || (offline && w.status !== "filling"));
+  return <RunnerPrompt uid={uid} prompt={prompt} connected={!!settings?.runnerToken} next={next} preparing={preparing} />;
 }

@@ -7,7 +7,7 @@ import { Bell } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 
 export const dynamic = "force-dynamic";
-const TONE: Record<string, string> = { ready: "bg-go", needs_details: "bg-signal", filled: "bg-signal", submitted: "bg-go", failed: "bg-danger", unsupported: "bg-danger", info: "bg-muted" };
+const TONE: Record<string, string> = { runner_wait: "bg-signal", ready: "bg-go", needs_details: "bg-signal", filled: "bg-signal", submitted: "bg-go", failed: "bg-danger", unsupported: "bg-danger", info: "bg-muted" };
 
 export default async function NotificationsPage() {
   const uid = await requireUserId();
@@ -18,7 +18,7 @@ export default async function NotificationsPage() {
   return (
     <div className="space-y-8">
       <AutoRefresh seconds={30} />
-      <PageHeader title="Notifications" description="Resume ready, details needed, form filled, submitted. The same events also reach your email." />
+      <PageHeader title="Notifications" description="Resume ready, details needed, form filled, submitted. Runner reminders appear here after ten minutes." />
       {list.length === 0 ? <EmptyState icon={<Bell size={26} />} title="You are all caught up" body="When a resume is ready, a form needs your answer, a form is filled or an application is submitted, it shows up here and in your email." primary={{ href: "/discover", label: "Find roles" }} secondary={{ href: "/dashboard", label: "Paste a job link" }} /> : (
         <ul className="panel divide-rows overflow-hidden">
           {list.map((n) => (
@@ -27,6 +27,7 @@ export default async function NotificationsPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-3"><span className={`text-[14px] ${fresh.has(n.id) ? "font-medium" : ""}`}>{n.title}</span><time className="shrink-0 text-[12px] text-faint">{new Date(n.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time></div>
                 {n.body && <p className="mt-0.5 text-[13px] text-muted">{n.body}</p>}
+                {n.kind === "runner_wait" && <div className="my-2 flex gap-4 text-sm text-accent"><Link href="/runner">Check runner</Link><Link href="/connect">Connect MCP</Link></div>}
                 {n.applicationId && <Link href={`/a/${n.applicationId}`} className="mt-1.5 inline-block text-[13px] text-accent hover:underline">Open application</Link>}
               </div>
             </li>

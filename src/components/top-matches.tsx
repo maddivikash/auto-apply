@@ -26,6 +26,7 @@ export function TopMatches({ jobs, enqueue, connected }: {
   function close() {
     dialog.current?.close();
     router.replace("/discover", { scroll: false });
+    if (queued.length) window.dispatchEvent(new Event("lazyapply:queued"));
   }
   async function apply(selected: Match[]) {
     if (busy || !selected.length) return;
