@@ -3,7 +3,7 @@ import type { ApplicationStatus } from "@/lib/store";
 export const LABEL: Record<ApplicationStatus, string> = {
   queued: "Queued", fetching: "Reading job", tailoring: "Writing resume", rendering: "Rendering PDF",
   unsupported: "Not supported", ready: "Ready for review", approved: "Waiting for runner", filling: "Filling form",
-  filled: "Awaiting your Submit", submit_requested: "Submitting", code_required: "Enter the email code", submitted: "Submitted", failed: "Failed"
+  filled: "Needs final review", submit_requested: "Submitting", code_required: "Enter the email code", submitted: "Submitted", failed: "Try again"
 };
 export const IN_PROGRESS: ApplicationStatus[] = ["queued", "fetching", "tailoring", "rendering", "approved", "filling", "submit_requested"];
 
@@ -23,9 +23,9 @@ const TONE_CLASS: Record<Tone, string> = {
 };
 export function StatusBadge({ status, needsDetails = false }: { status: ApplicationStatus; needsDetails?: boolean }) {
   // A filled form the site or runner sent back for answers is not awaiting Submit; say what it is waiting for.
-  const label = status === "filled" && needsDetails ? "Needs your answers" : LABEL[status];
+  const label = (status === "ready" || status === "filled") && needsDetails ? "Needs your answers" : LABEL[status];
   return (
-    <span className={`pill ${TONE_CLASS[TONE[status]]}`}>
+    <span className={`pill ${TONE_CLASS[needsDetails && status === "ready" ? "signal" : TONE[status]]}`}>
       <span className={`h-1.5 w-1.5 rounded-full bg-current ${IN_PROGRESS.includes(status) ? "pulse-soft" : ""}`} />
       {label}
     </span>

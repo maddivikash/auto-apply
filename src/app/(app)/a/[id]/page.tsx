@@ -9,7 +9,7 @@ import { requireAnswers } from "@/lib/store";
 import { refreshAnswers, withProfileFallback } from "@/lib/apply/answers";
 import { markStale } from "@/lib/apply/stale";
 import { openQuestions } from "@/lib/stats";
-import { fillAndSubmitAction, approveAction, deleteAction, reprocessAction, requestSubmitAction, saveAnswersAction, submitCodeAction, markSubmittedAction, requestNewCodeAction, chooseResumeAction, acceptDraftsAction, redraftAction, applyTemplateAction } from "../../../actions";
+import { retryApplicationAction, fillAndSubmitAction, approveAction, deleteAction, reprocessAction, requestSubmitAction, saveAnswersAction, submitCodeAction, markSubmittedAction, requestNewCodeAction, chooseResumeAction, acceptDraftsAction, redraftAction, applyTemplateAction } from "../../../actions";
 import { TemplateSwitch } from "@/components/template-switch";
 import { ResumeFrame } from "@/components/resume-frame";
 import { resumeHtml } from "@/lib/resume/templates";
@@ -75,21 +75,24 @@ export default async function ApplicationPage({ params, searchParams }: { params
         <div className="mt-6"><StageTrack status={app.status} needsDetails={open.length > 0} /></div>
       </div>
 
-      {/* A Submit that did not go through comes back as "filled" with the reason; say so plainly at the top. */}
-      {app.status === "filled" && app.error && (
-        <Notice tone="danger"><span className="font-medium">The last Submit did not go through.</span> {app.error.replace(/\s+/g, " ").slice(0, 400)} <span className="text-fg">Fix anything listed, then press Submit again.</span></Notice>
+      {app.status === "filled" && !open.length && (
+        <Notice tone="signal">{app.error
+          ? "We couldn’t confirm submission. Check your email or the employer’s site before trying again."
+          : app.reviewReason === "check"
+            ? "Auto apply paused because we couldn’t verify the completed form. Review it before submitting."
+            : "The form is filled. Please review it before submitting."}</Notice>
       )}
       {busy && (needsRunner
-        ? <Notice tone="accent">{LABEL[app.status]}. This step runs on your computer, so the runner must be running: start it with <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.10.tgz</code> and leave its window open. First time? <Link href="/runner" className="text-accent hover:underline">Set up the runner</Link>. This page updates on its own.</Notice>
+        ? <Notice tone="accent">{LABEL[app.status]}. This step runs on your computer, so the runner must be running: start it with <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.11.tgz</code> and leave its window open. First time? <Link href="/runner" className="text-accent hover:underline">Set up the runner</Link>. This page updates on its own.</Notice>
         : <Notice tone="accent">{LABEL[app.status]}. This page updates on its own. Writing the resume takes about a minute, and Auto apply continues automatically if all checks pass.</Notice>)}
       {waitingForCode && (
         <div id="top-code" className="scroll-mt-6"><Notice tone="signal">
-          <span className="font-medium">Greenhouse emailed you a verification code.</span> Check {settings?.email || profile?.email || "your inbox"} for a message from Greenhouse with an 8-character security code, type it here, and the runner finishes the submit. {app.error && <span className="text-danger">{app.error}</span>}
+          <span className="font-medium">Greenhouse emailed you a verification code.</span> Check {settings?.email || profile?.email || "your inbox"} for a message from Greenhouse with an 8-character security code, type it here, and the runner finishes the submit. {app.error && <span className="text-danger">Check the code and try again.</span>}
           <CodeForm id={app.id} action={submitCodeAction} renew={requestNewCodeAction} />
         </Notice></div>
       )}
-      {app.status === "failed" && <Notice tone="danger">{app.error} <div className="mt-3 flex flex-wrap gap-2">{!profile && <Link href="/profile?welcome=1" className="btn-primary h-9"><Upload size={15} /> Upload resume</Link>}<ActionButton action={reprocessAction} id={app.id} pending="Starting" className={profile ? "btn-ghost h-8" : "btn-ghost h-9"}>Try again</ActionButton></div></Notice>}
-      {app.status === "unsupported" && <Notice tone="signal">{app.error} Supported boards: Greenhouse, Lever and Ashby.</Notice>}
+      {app.status === "failed" && <Notice tone="signal">Something went wrong. Please try again in a moment. <div className="mt-3 flex flex-wrap gap-2">{!profile && <Link href="/profile?welcome=1" className="btn-primary h-9"><Upload size={15} /> Upload resume</Link>}<ActionButton action={retryApplicationAction} id={app.id} pending="Trying again" className={profile ? "btn-ghost h-8" : "btn-ghost h-9"}>Try again</ActionButton></div></Notice>}
+      {app.status === "unsupported" && <Notice tone="signal">We couldn’t open this posting. Try a direct Greenhouse, Lever or Ashby link.</Notice>}
 
       {!app.job ? (
         <section className="panel flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -152,9 +155,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
                     {blocked && <span className="text-[12.5px] text-signal">Answer the required questions first.</span>}</div>}
                 </Step>
                 <Step n={2} title="The runner fills the form" state={step === 2 ? "current" : step > 2 ? "done" : "later"} body="It types every answer, attaches the PDF and leaves a screenshot.">
-                  {["approved", "filling"].includes(app.status) && <p className="mt-2 text-[12.5px] text-muted">Not running? Start it with <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.10.tgz</code>, or <Link href="/runner" className="text-accent hover:underline">set it up</Link> first.</p>}
+                  {["approved", "filling"].includes(app.status) && <p className="mt-2 text-[12.5px] text-muted">Not running? Start it with <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.11.tgz</code>, or <Link href="/runner" className="text-accent hover:underline">set it up</Link> first.</p>}
                   {app.filledScreenshotUrl && <a className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline" href={fileHref(app.id, "screenshot", app.filledScreenshotUrl)} target="_blank" rel="noreferrer"><Camera size={14} /> View the screenshot</a>}
-                  {app.runnerNotes?.length ? <ul className="mt-3 space-y-1 text-[12.5px] text-muted">{app.runnerNotes.slice(-6).map((n, i) => <li key={i} className="mono break-words whitespace-pre-wrap">{n}</li>)}</ul> : null}
                 </Step>
                 <Step n={3} title="Submit application" state={app.status === "submitted" ? "done" : step === 3 ? "current" : "later"} body="If you chose filling only or a check needs attention, review the form before submitting.">
                   {app.status === "filled" && !open.length && <div className="mt-3"><ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go">Submit application</ActionButton></div>}
@@ -175,7 +177,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
             <section className="panel overflow-hidden">
               <div className="panel-head">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{app.resumeChoice === "full" ? "Original resume" : "Tailored resume"}</span>{app.variants && <ResumeToggle id={app.id} choice={app.resumeChoice || "tailored"} tailored={app.variants.tailored.match.unscored ? null : app.variants.tailored.match.tailored} full={app.variants.full.match.unscored ? null : app.variants.full.match.tailored} locked={!["ready", "approved"].includes(app.status)} action={chooseResumeAction} />}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{app.resumeChoice === "full" ? "Original resume" : "Tailored resume"}</span>{app.variants && <ResumeToggle id={app.id} choice={app.resumeChoice || "tailored"} tailored={app.variants.tailored.match.unscored ? null : app.variants.tailored.match.tailored} full={app.variants.full.match.unscored ? null : app.variants.full.match.tailored} locked={!["ready", "approved", "failed"].includes(app.status)} action={chooseResumeAction} />}</div>
                   <div className="truncate text-[12.5px] text-muted">{app.editedAt ? "Edited by you. " : ""}{app.headline}{app.trims?.length ? `. Trimmed to fit: ${app.trims.join(", ")}` : ""}</div>
                 </div>
                 <div className="flex flex-wrap gap-2">{app.resume && <Link href={`/a/${app.id}/edit`} className="btn-primary h-8"><PenLine size={14} /> Edit resume</Link>}{app.resume && <TemplateSwitch id={app.id} value={app.template ?? Settings.parse(settings ?? {}).resumeTemplate} action={applyTemplateAction} disabled={!["ready", "approved", "failed", "filled"].includes(app.status)} />}<a href={`/api/applications/${app.id}/pdf`} target="_blank" rel="noreferrer" className="btn-ghost h-8">Open PDF</a><RegeneratePanel id={app.id} action={reprocessAction} disabled={processing} lastNotes={app.revisionNotes} /></div>

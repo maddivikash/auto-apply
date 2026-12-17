@@ -26,7 +26,7 @@ export default async function NotificationsPage() {
               <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${TONE[n.kind]}`} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-3"><span className={`text-[14px] ${fresh.has(n.id) ? "font-medium" : ""}`}>{n.title}</span><time className="shrink-0 text-[12px] text-faint">{new Date(n.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time></div>
-                {n.body && <p className="mt-0.5 text-[13px] text-muted">{n.body}</p>}
+                {n.body && <p className="mt-0.5 text-[13px] text-muted">{n.kind === "failed" ? "Something went wrong. Open the application to try again." : n.body}</p>}
                 {n.kind === "runner_wait" && <div className="my-2 flex gap-4 text-sm text-accent"><Link href="/runner">Check runner</Link><Link href="/connect">Connect MCP</Link></div>}
                 {n.applicationId && <Link href={`/a/${n.applicationId}`} className="mt-1.5 inline-block text-[13px] text-accent hover:underline">Open application</Link>}
               </div>

@@ -67,6 +67,7 @@ export type Application = {
   runnerWaitSince?: string;
   approvedAt?: string;
   autoSubmitApproval?: string;
+  reviewReason?: "check" | "manual";
   autoAfterPrep?: boolean;
   /** Only set when a user-selected Auto apply pauses for missing answers. */
   autoAfterAnswers?: boolean;

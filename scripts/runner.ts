@@ -142,7 +142,8 @@ async function greenhouseRoot(page: Page): Promise<Page> {
 
 async function fillGreenhouse(page: Page, app: Application, notes: string[]) {
   const root = await greenhouseRoot(page);
-  const type = async (sel: string, value: string) => { const el = root.locator(sel).first(); if (!(await el.count())) return false; await el.scrollIntoViewIfNeeded(); await el.click(); await el.fill(""); await typeAnswer(el, value); return true; };
+  // Locator actions scroll automatically and resolve the current field after a form re-render.
+  const type = async (sel: string, value: string) => { const el = root.locator(sel).first(); if (!(await el.count())) return false; await el.click(); await el.fill(""); await typeAnswer(el, value); return true; };
   const norm = (t: string) => t.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
   const labelOf = async (cb: Locator) => {
     const id = await cb.getAttribute("id");
@@ -151,7 +152,7 @@ async function fillGreenhouse(page: Page, app: Application, notes: string[]) {
   const pickOption = async (sel: string, typed: string, re: RegExp) => {
     const el = root.locator(sel).first(); if (!(await el.count())) return false;
     try {
-      await el.scrollIntoViewIfNeeded(); await el.click(); await page.waitForTimeout(250);
+      await el.click(); await page.waitForTimeout(250);
       if (typed) { await el.fill("").catch(() => {}); await el.pressSequentially(typed, { delay: 30 }); }
       await page.waitForTimeout(typed ? 1400 : 900);
       const opts = root.getByRole("option"); const texts = await opts.allInnerTexts();
@@ -163,7 +164,7 @@ async function fillGreenhouse(page: Page, app: Application, notes: string[]) {
   /** Open a combobox, read every option, and choose with a scoring function. Returns the chosen text. */
   const pickBest = async (sel: string, score: (option: string) => number, min: number, fallback?: RegExp) => {
     const el = root.locator(sel).first(); if (!(await el.count())) return undefined;
-    await el.scrollIntoViewIfNeeded(); await el.click(); await page.waitForTimeout(900);
+    await el.click(); await page.waitForTimeout(900);
     const opts = root.getByRole("option"); const texts = await opts.allInnerTexts();
     let best = -1, bestScore = min;
     texts.forEach((t, i) => { const sc = score(t); if (sc > bestScore) { bestScore = sc; best = i; } });
@@ -499,7 +500,7 @@ async function discoverAndFillGeneric(page: Page, app: Application, notes: strin
         // Segmented buttons (Ashby's Yes/No): click the one whose text is the answer, then confirm it took.
         const btn = page.locator(f.selector).filter({ hasText: new RegExp(`^\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") }).first();
         if (!(await btn.count())) { notes.push(`Could not find a "${value}" button for ${f.label}`); continue; }
-        await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.waitForTimeout(400);
+        await btn.click(); await page.waitForTimeout(400);
         const pressed = await btn.getAttribute("aria-pressed");
         if (pressed === "false") { await btn.click(); await page.waitForTimeout(400); }
       }
@@ -516,7 +517,7 @@ async function discoverAndFillGeneric(page: Page, app: Application, notes: strin
             // Lever and Ashby hide the real radio behind a styled label; clicking the hidden input does nothing,
             // so click the label like a person does, then fall back to the input and finally to a DOM click.
             const label = id ? page.locator(`label[for="${id}"]`).first() : el.locator("xpath=ancestor::label[1]").first();
-            if (await label.count()) { await label.scrollIntoViewIfNeeded(); await label.click({ timeout: 5000 }).catch(() => {}); }
+            if (await label.count()) { await label.click({ timeout: 5000 }).catch(() => {}); }
             if (!(await el.isChecked())) await el.check({ force: true, timeout: 5000 }).catch(() => {});
             if (!(await el.isChecked())) await el.evaluate("n => n.click()");
             if (!(await el.isChecked())) throw new Error(`"${value}" did not stay selected`);
@@ -526,7 +527,7 @@ async function discoverAndFillGeneric(page: Page, app: Application, notes: strin
         if (!hit) notes.push(`Could not pick "${value}" for ${f.label}`);
       }
       else {
-        const el = page.locator(f.selector).first(); await el.scrollIntoViewIfNeeded(); await el.fill("");
+        const el = page.locator(f.selector).first(); await el.fill("");
         // Location-like fields are usually autocompletes: type the city alone, then take the suggestion that names it.
         const isPlace = /location|city|where (are|do) you/i.test(f.label);
         const typed = isPlace ? value.split(",")[0].trim() : value;
@@ -586,7 +587,7 @@ class CorrectionsError extends Error {
 async function submitGeneric(page: Page) {
   await dismissCookieBanner(page);
   const btn = page.getByRole("button", { name: /submit( application)?|apply/i }).last();
-  await btn.scrollIntoViewIfNeeded(); await page.waitForTimeout(jitter(800, 2000));
+  await page.waitForTimeout(jitter(800, 2000));
   await btn.hover(); await page.waitForTimeout(jitter(200, 600));
   await btn.click();
   await page.getByText(/thank(s| you) for (applying|your application)|application (has been |was |is )?(successfully )?(submitted|received)|we(['’]ve| have)? received your application|needs corrections|missing entry for required field/i).first()

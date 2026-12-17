@@ -1,11 +1,11 @@
 /**
- * npx https://lazyapply.online/lazy-apply-0.1.10.tgz: the Lazy Apply runner in one command.
+ * npx https://lazyapply.online/lazy-apply-0.1.11.tgz: the Lazy Apply runner in one command.
  *
- *   npx https://lazyapply.online/lazy-apply-0.1.10.tgz                 connect this computer (once), offer automatic start, run
- *   npx https://lazyapply.online/lazy-apply-0.1.10.tgz start           run in the foreground (what automatic start uses)
- *   npx https://lazyapply.online/lazy-apply-0.1.10.tgz status          account, automatic start, whether it is running
- *   npx https://lazyapply.online/lazy-apply-0.1.10.tgz autostart on|off
- *   npx https://lazyapply.online/lazy-apply-0.1.10.tgz logout          forget this computer and stop automatic start
+ *   npx https://lazyapply.online/lazy-apply-0.1.11.tgz                 connect this computer (once), offer automatic start, run
+ *   npx https://lazyapply.online/lazy-apply-0.1.11.tgz start           run in the foreground (what automatic start uses)
+ *   npx https://lazyapply.online/lazy-apply-0.1.11.tgz status          account, automatic start, whether it is running
+ *   npx https://lazyapply.online/lazy-apply-0.1.11.tgz autostart on|off
+ *   npx https://lazyapply.online/lazy-apply-0.1.11.tgz logout          forget this computer and stop automatic start
  *
  * Settings live in ~/.lazy-apply/config.json. The Chrome profile the runner fills forms in stays in
  * ~/.auto-apply/chrome-profile, shared with runners started from the repository.
@@ -94,7 +94,7 @@ async function connect(c: Config): Promise<Config> {
     } catch { /* keep waiting through a network blip */ }
   }
   if (tty) process.stdout.write("\r\x1b[2K");
-  return fail("The code expired before it was confirmed. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz again for a new one.");
+  return fail("The code expired before it was confirmed. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz again for a new one.");
 }
 
 // ---- prerequisites ------------------------------------------------------------------
@@ -110,14 +110,14 @@ function chromeInstalled(): boolean {
 /**
  * The npx a login item should call. Prefer the stable links Homebrew and the Node installer keep
  * (/opt/homebrew/bin, /usr/local/bin) over the versioned folder node runs from, which disappears on
- * the next upgrade. `https://lazyapply.online/lazy-apply-0.1.10.tgz` then keeps the runner itself up to date.
+ * the next upgrade. `https://lazyapply.online/lazy-apply-0.1.11.tgz` then keeps the runner itself up to date.
  */
 function npxPath() {
   if (platform() === "win32") return join(dirname(process.execPath), "npx.cmd");
   const stable = ["/opt/homebrew/bin/npx", "/usr/local/bin/npx", "/usr/bin/npx"].find((p) => existsSync(p));
   return stable ?? join(dirname(process.execPath), "npx");
 }
-const RUN_ARGS = ["-y", "https://lazyapply.online/lazy-apply-0.1.10.tgz", "start"];
+const RUN_ARGS = ["-y", "https://lazyapply.online/lazy-apply-0.1.11.tgz", "start"];
 
 function plistPath() { return join(homedir(), "Library/LaunchAgents", `${LABEL}.plist`); }
 function unitPath() { return join(homedir(), ".config/systemd/user/lazy-apply.service"); }
@@ -166,7 +166,7 @@ function enableAutostart(): string {
       }
     }
     try { launchctl("print", `gui/${uid}/${LABEL}`); return "macOS login item"; } catch { /* really not loaded */ }
-    return fail(`macOS refused to install the login item (${lastError || "launchctl bootstrap failed"}). Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz start to use it in this terminal, or try npx https://lazyapply.online/lazy-apply-0.1.10.tgz autostart on again in a minute.`);
+    return fail(`macOS refused to install the login item (${lastError || "launchctl bootstrap failed"}). Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz start to use it in this terminal, or try npx https://lazyapply.online/lazy-apply-0.1.11.tgz autostart on again in a minute.`);
   }
   if (p === "linux") {
     mkdirSync(dirname(unitPath()), { recursive: true });
@@ -194,7 +194,7 @@ WantedBy=default.target
     spawn("cmd", ["/c", startupPath()], { detached: true, stdio: "ignore" }).unref();
     return "Windows startup item";
   }
-  return fail(`Automatic start is not supported on ${p}. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz start yourself instead.`);
+  return fail(`Automatic start is not supported on ${p}. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz start yourself instead.`);
 }
 
 function disableAutostart() {
@@ -229,7 +229,7 @@ function runningPid(appUrl: string): number | null {
 }
 
 async function run(c: Config) {
-  if (!c.token) fail("This computer is not connected yet. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz first.");
+  if (!c.token) fail("This computer is not connected yet. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz first.");
   process.env.APP_URL = c.appUrl;
   process.env.RUNNER_TOKEN = c.token;
   process.env.RUNNER_PROFILE ||= "chrome-profile";
@@ -250,13 +250,13 @@ async function ask(question: string, yes = true): Promise<boolean> {
   finally { rl.close(); }
 }
 
-/** `npx https://lazyapply.online/lazy-apply-0.1.10.tgz` reuses whatever version npx cached; say so when the registry has a newer one. */
+/** `npx https://lazyapply.online/lazy-apply-0.1.11.tgz` reuses whatever version npx cached; say so when the registry has a newer one. */
 async function newerVersionNotice() {
   try {
     const r = await fetch("https://registry.npmjs.org/lazy-apply/latest", { signal: AbortSignal.timeout(2000) });
     const { version } = (await r.json()) as { version?: string };
     if (version && version !== VERSION && version.localeCompare(VERSION, undefined, { numeric: true }) > 0)
-      say(`${yellow("!")} Version ${version} is out (you are on ${VERSION}). Run ${bold("npx https://lazyapply.online/lazy-apply-0.1.10.tgz")} to use it.`);
+      say(`${yellow("!")} Version ${version} is out (you are on ${VERSION}). Run ${bold("npx https://lazyapply.online/lazy-apply-0.1.11.tgz")} to use it.`);
   } catch { /* offline or registry slow: not worth a word */ }
 }
 
@@ -269,13 +269,13 @@ async function main() {
 
   if (cmd === "help" || process.argv.includes("--help") || process.argv.includes("-h")) {
     say(`${bold("lazy-apply")} ${dim(`v${VERSION}`)}: fills your approved Lazy Apply applications on this computer.\n`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz                  set up (once) and start`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz status           what it is doing`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz autostart on     start automatically when you log in`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz autostart off    stop starting automatically`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz start            run in the background from this terminal (add --visible to watch Chrome)`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz switch           connect this computer to a different Lazy Apply account`);
-    say(`  npx https://lazyapply.online/lazy-apply-0.1.10.tgz logout           disconnect this computer`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz                  set up (once) and start`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz status           what it is doing`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz autostart on     start automatically when you log in`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz autostart off    stop starting automatically`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz start            run in the background from this terminal (add --visible to watch Chrome)`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz switch           connect this computer to a different Lazy Apply account`);
+    say(`  npx https://lazyapply.online/lazy-apply-0.1.11.tgz logout           disconnect this computer`);
     return;
   }
   if (cmd === "version" || process.argv.includes("--version")) return say(VERSION);
@@ -287,7 +287,7 @@ async function main() {
   if (cmd === "status") {
     const pid = runningPid(c.appUrl);
     say(`${bold("Lazy Apply runner")} ${dim(`v${VERSION}`)}`);
-    say(`  Account          ${c.token ? (c.account || "connected") : yellow("not connected (run npx https://lazyapply.online/lazy-apply-0.1.10.tgz)")}`);
+    say(`  Account          ${c.token ? (c.account || "connected") : yellow("not connected (run npx https://lazyapply.online/lazy-apply-0.1.11.tgz)")}`);
     say(`  Server           ${c.appUrl}`);
     say(`  Automatic start  ${c.appUrl !== DEFAULT_APP ? dim(`not for this server (only ${DEFAULT_APP})`) : autostartInstalled() ? green("on") : "off"}`);
     say(`  Running          ${pid ? green(`yes (pid ${pid})`) : "no"}`);
@@ -295,11 +295,11 @@ async function main() {
     return;
   }
 
-  // The login item always runs `https://lazyapply.online/lazy-apply-0.1.10.tgz start`, which reads the lazyapply.online config: automatic
+  // The login item always runs `https://lazyapply.online/lazy-apply-0.1.11.tgz start`, which reads the lazyapply.online config: automatic
   // start belongs to that server alone, and a test server must never add or remove it.
   const defaultServer = c.appUrl === DEFAULT_APP;
   if (cmd === "autostart") {
-    if (!defaultServer) fail(`Automatic start is only for ${DEFAULT_APP}. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz --app-url ${c.appUrl} start instead.`);
+    if (!defaultServer) fail(`Automatic start is only for ${DEFAULT_APP}. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz --app-url ${c.appUrl} start instead.`);
     const on = (process.argv[process.argv.indexOf("autostart") + 1] || "on") !== "off";
     if (on) { if (!c.token) c = await connect(c); const how = enableAutostart(); save({ ...c, autostart: true }); say(`${green("✓")} Automatic start is on (${how}). It runs in the background whenever you log in.`); }
     else { disableAutostart(); save({ ...c, autostart: false }); say(`${green("✓")} Automatic start is off.`); }
@@ -318,11 +318,11 @@ async function main() {
   if (cmd === "logout") {
     if (defaultServer) disableAutostart();
     save({ appUrl: c.appUrl, autostart: false });
-    say(`${green("✓")} This computer is disconnected from ${c.appUrl}${defaultServer ? " and will not start automatically" : ""}. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz to connect again.`);
+    say(`${green("✓")} This computer is disconnected from ${c.appUrl}${defaultServer ? " and will not start automatically" : ""}. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz to connect again.`);
     return;
   }
 
-  if (cmd !== "setup") fail(`Unknown command "${cmd}". Try npx https://lazyapply.online/lazy-apply-0.1.10.tgz help.`);
+  if (cmd !== "setup") fail(`Unknown command "${cmd}". Try npx https://lazyapply.online/lazy-apply-0.1.11.tgz help.`);
 
   // Setup: connect, check Chrome, offer automatic start, then run.
   say(`${bold(teal("Lazy Apply"))} ${dim(`runner v${VERSION}`)}`);
@@ -330,7 +330,7 @@ async function main() {
   say();
   if (!c.token) { c = await connect(c); say(); }
   else {
-    say(`${green("✓")} Connected${c.account ? ` as ${bold(c.account)}` : ""}. ${dim("Not you? Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz switch.")}`);
+    say(`${green("✓")} Connected${c.account ? ` as ${bold(c.account)}` : ""}. ${dim("Not you? Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz switch.")}`);
     // Someone who signed in to a different account in the browser lands here with the old token; let them switch now.
     if (c.account && !(await ask(`Keep using ${c.account}?`))) {
       c = await connect({ appUrl: c.appUrl, autostart: c.autostart });
@@ -341,7 +341,7 @@ async function main() {
   }
 
   if (!chromeInstalled()) {
-    say(`${yellow("!")} Google Chrome was not found. The runner fills forms in Chrome, so install it from ${bold("https://www.google.com/chrome/")} and run ${bold("npx https://lazyapply.online/lazy-apply-0.1.10.tgz")} again.`);
+    say(`${yellow("!")} Google Chrome was not found. The runner fills forms in Chrome, so install it from ${bold("https://www.google.com/chrome/")} and run ${bold("npx https://lazyapply.online/lazy-apply-0.1.11.tgz")} again.`);
     process.exit(1);
   }
   say(`${green("✓")} Google Chrome found.`);
@@ -355,11 +355,11 @@ async function main() {
       save({ ...c, autostart: true });
       say(`${green("✓")} Done (${how}). The runner is now running in the background.`);
       say(dim(`  Applications fill in the background without switching windows.`));
-      say(dim(`  Check on it any time with npx https://lazyapply.online/lazy-apply-0.1.10.tgz status. Logs: ${LOG}`));
+      say(dim(`  Check on it any time with npx https://lazyapply.online/lazy-apply-0.1.11.tgz status. Logs: ${LOG}`));
       return;
     }
     save({ ...c, autostart: false });
-    say(dim(`  No problem. Turn it on later with npx https://lazyapply.online/lazy-apply-0.1.10.tgz autostart on.`));
+    say(dim(`  No problem. Turn it on later with npx https://lazyapply.online/lazy-apply-0.1.11.tgz autostart on.`));
   } else if (c.autostart && autostartInstalled()) {
     const pid = runningPid(c.appUrl);
     if (pid) { say(`${green("✓")} Already running in the background (pid ${pid}). Nothing else to do.`); return; }

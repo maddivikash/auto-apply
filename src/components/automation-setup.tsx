@@ -47,7 +47,7 @@ export function AutomationSetup({ count, track, back }: {
       <section className="my-5 rounded-xl border border-accent/30 bg-accent-soft p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold"><Monitor size={16} /> Run on your computer</h3>
         <p className="my-3 text-sm leading-5">With Chrome and Node.js 18+ installed, run this in Terminal or PowerShell.</p>
-        <CopyField label="Runner command" value="npx https://lazyapply.online/lazy-apply-0.1.10.tgz" />
+        <CopyField label="Runner command" value="npx https://lazyapply.online/lazy-apply-0.1.11.tgz" />
         <p className="mt-3 text-sm leading-5">Confirm the matching code in your browser and choose automatic startup. Keep your computer awake.</p>
         <Link href="/runner" className="mt-3 inline-block text-sm font-medium text-accent underline">Runner setup and status</Link>
       </section>

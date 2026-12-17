@@ -5,8 +5,8 @@ export function summarize(apps: Application[]) {
   return {
     total: apps.length,
     submitted: by((a) => a.status === "submitted"),
-    awaitingSubmit: by((a) => (a.status === "filled" && !blockedBeforeSubmit(a)) || (a.status === "code_required" && !a.verificationCode)),
-    needsDetails: by((a) => (a.status === "ready" && a.questions.some((q) => q.needsHuman)) || blockedBeforeSubmit(a)),
+    awaitingSubmit: by((a) => a.status === "filled" && !blockedBeforeSubmit(a)),
+    needsDetails: by((a) => (a.status === "code_required" && !a.verificationCode) || (a.status === "ready" && a.questions.some((q) => q.needsHuman)) || blockedBeforeSubmit(a)),
     readyToApprove: by((a) => a.status === "ready" && !a.questions.some((q) => q.needsHuman)),
     inProgress: by((a) => ["queued", "fetching", "tailoring", "rendering", "approved", "filling", "submit_requested"].includes(a.status) || (a.status === "code_required" && !!a.verificationCode)),
     failed: by((a) => a.status === "failed"),

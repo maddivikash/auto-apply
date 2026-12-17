@@ -41,7 +41,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   await Promise.all(apps.filter(a => refreshAnswers(a, known, bank) && requireAnswers(a)).map(saveApplication));
   const s = summarize(apps);
   const counts: { label: string; n: number; tone: string }[] = [
-    { label: "awaiting your Submit", n: s.awaitingSubmit, tone: "bg-signal" },
+    { label: "for final review", n: s.awaitingSubmit, tone: "bg-signal" },
     { label: "need your details", n: s.needsDetails, tone: "bg-signal" },
     { label: "ready to approve", n: s.readyToApprove, tone: "bg-go" },
     { label: "in progress", n: s.inProgress, tone: "bg-accent" },
@@ -64,7 +64,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="relative">
           <div className="glow pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 opacity-60" aria-hidden />
           <ApplicationForm />
-          <p className="mt-2.5 px-1 text-[13px] text-muted">{error === "url" ? <span className="text-danger">That was not a link. Paste the full job URL, starting with https.</span> : "Auto apply lets your runner fill and submit if all checks pass. Uncheck to review first."}</p>
+          <p className="mt-2.5 px-1 text-[13px] text-muted">{error === "url" ? <span className="text-danger">That was not a link. Paste the full job URL, starting with https.</span> : "This setting applies to new jobs. Auto apply pauses if the form needs your answers or a final check."}</p>
         </section>
       ) : (
         <section className="panel-pad flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
@@ -82,7 +82,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </ul>
           {(s.readyToApprove > 0 || s.awaitingSubmit > 0 || s.failed > 0) && (
             <div className="flex shrink-0 gap-2">
-              {s.failed > 0 && <ActionButton action={retryFailedAction} id="all" pending="Retrying" className="btn-ghost h-9">Retry failed ({s.failed})</ActionButton>}
+              {s.failed > 0 && <ActionButton action={retryFailedAction} id="all" pending="Retrying" className="btn-ghost h-9">Try again ({s.failed})</ActionButton>}
               {s.readyToApprove > 0 && <ActionButton action={approveAllAction} id="all" pending="Approving" className="btn-ghost h-9">Approve all ready ({s.readyToApprove})</ActionButton>}
               {s.awaitingSubmit > 0 && <ActionButton action={submitAllAction} id="all" pending="Requesting" className="btn-primary h-9">Submit all filled ({s.awaitingSubmit})</ActionButton>}
             </div>
@@ -110,15 +110,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         {a.job && <span className="capitalize">{a.job.board}</span>}
                         <span>{date}</span>
                         {a.variants ? (
-                          <ResumeToggle id={a.id} choice={a.resumeChoice || "tailored"} tailored={a.variants.tailored.match.unscored ? null : a.variants.tailored.match.tailored} full={a.variants.full.match.unscored ? null : a.variants.full.match.tailored} locked={!["ready", "approved"].includes(a.status)} action={chooseResumeAction} />
+                          <ResumeToggle id={a.id} choice={a.resumeChoice || "tailored"} tailored={a.variants.tailored.match.unscored ? null : a.variants.tailored.match.tailored} full={a.variants.full.match.unscored ? null : a.variants.full.match.tailored} locked={!["ready", "approved", "failed"].includes(a.status)} action={chooseResumeAction} />
                         ) : a.match && a.resume ? (
                           <span className={`tabular-nums ${a.match.tailored > a.match.profile ? "text-go" : a.match.tailored < a.match.profile ? "text-signal" : ""}`} title="Keyword match with the posting: your full profile vs the tailored resume">
                             Match {a.match.profile}% <span aria-hidden>→</span><span className="sr-only">to</span> {a.match.tailored}%
                           </span>
                         ) : null}
                         {open > 0 && (a.status === "ready" || a.status === "filled") && <span className="text-signal">{open} question{open > 1 ? "s need" : " needs"} you</span>}
+                        {a.status === "filled" && !open && a.reviewReason === "check" && <span className="text-signal">Auto apply paused for a final check</span>}
                         {a.status === "code_required" && !a.verificationCode && <span className="text-signal">Enter the code Greenhouse emailed you</span>}
-                        {a.error && ["failed", "unsupported"].includes(a.status) && <span className="truncate text-danger">{a.error.slice(0, 80)}</span>}
+
                       </div>
                     </div>
                     <StageTrack status={a.status} needsDetails={open > 0} compact />

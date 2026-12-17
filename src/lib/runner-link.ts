@@ -47,7 +47,7 @@ export async function linkForCode(code: string): Promise<{ secret: string; link:
 
 export async function approveLink(secret: string, userId: string, token: string, account: string): Promise<void> {
   const link = await getDoc<RunnerLink>(linkKey(secret));
-  if (!link || link.expiresAt < Date.now()) throw new Error("This code has expired. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz again for a new one.");
+  if (!link || link.expiresAt < Date.now()) throw new Error("This code has expired. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz again for a new one.");
   await putDoc(linkKey(secret), { ...link, status: "approved", token, userId, account } satisfies RunnerLink);
 }
 

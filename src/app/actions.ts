@@ -122,7 +122,7 @@ async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
     await saveApplication(app);
     revalidatePath("/", "layout");
     if (autoSubmit) return { ok: true, message: "Keep the runner open. It will submit this application if all checks pass." };
-    return { ok: true, message: "Approved. The runner on your machine fills the form next; make sure it is running (npx https://lazyapply.online/lazy-apply-0.1.10.tgz, set-up steps on the Runner page)." };
+    return { ok: true, message: "Approved. The runner on your machine fills the form next; make sure it is running (npx https://lazyapply.online/lazy-apply-0.1.11.tgz, set-up steps on the Runner page)." };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not approve." };
   }
@@ -204,10 +204,10 @@ export async function chooseResumeAction(id: string, choice: "tailored" | "full"
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (!app.variants) return { ok: false, error: "This application predates the two-version resume. Regenerate it to get both." };
-    if (!["ready", "approved"].includes(app.status)) return { ok: false, error: `The resume is locked once the form is ${LABEL[app.status].toLowerCase()}.` };
+    if (!["ready", "approved", "failed"].includes(app.status)) return { ok: false, error: `The resume is locked once the form is ${LABEL[app.status].toLowerCase()}.` };
     if (app.resumeChoice === choice) return { ok: true };
     applyResumeChoice(app, choice);
-    if (app.status === "approved") { app.status = "ready"; app.approvedAt = undefined; }
+    if (app.status === "approved") { app.status = "ready"; app.approvedAt = undefined; delete app.autoSubmitApproval; }
     await saveApplication(app);
     revalidatePath("/", "layout");
     return { ok: true, message: choice === "full" ? "Original resume selected." : "Tailored resume selected." };
@@ -379,26 +379,34 @@ export async function approveAllAction(): Promise<ActionResult> {
   }
 }
 
-/** Retry every failed application: refill when the resume exists, prepare again when it does not. */
-export async function retryFailedAction(): Promise<ActionResult> {
-  try {
-    const userId = await requireUserId();
-    const apps = (await listApplications(userId)).filter((a) => a.status === "failed");
-    if (!apps.length) return { ok: false, error: "Nothing has failed." };
-    let refill = 0, redo = 0;
-    for (const a of apps) {
-      a.error = undefined;
-      if (a.resumePdfUrl && a.job) {
-        const open = a.questions.some((q) => q.needsHuman);
-        a.status = open ? "ready" : "approved"; a.approvedAt = open ? undefined : new Date().toISOString(); refill++;
-      } else { a.status = "queued"; redo++; scheduleProcessing(userId, a.id); }
-      await saveApplication(a);
-    }
-    revalidatePath("/", "layout");
-    return { ok: true, message: [refill ? `${refill} sent back to the runner to fill again` : "", redo ? `${redo} being prepared again` : ""].filter(Boolean).join("; ") + "." };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not retry." };
+/** Retry a failed fill with the selected PDF. A new fill never retries a submission. */
+async function retryApplication(app: Application) {
+  delete app.error;
+  delete app.autoSubmitApproval;
+  delete app.approvedAt;
+  if (app.resumePdfUrl && app.job) {
+    app.status = openQuestions(app).length ? "ready" : "approved";
+    if (app.status === "approved") app.approvedAt = new Date().toISOString();
+  } else {
+    app.status = "queued";
   }
+  await saveApplication(app);
+  if (app.status === "queued") scheduleProcessing(app.userId, app.id);
+}
+
+export async function retryApplicationAction(id: string): Promise<ActionResult> {
+  const app = await getApplication(await requireUserId(), id);
+  if (!app || app.status !== "failed") return { ok: false, error: "This application has changed. Refresh to see its status." };
+  await retryApplication(app);
+  revalidatePath("/", "layout");
+  return { ok: true, message: openQuestions(app).length ? "Complete the remaining answers to continue." : "Trying again." };
+}
+
+export async function retryFailedAction(): Promise<ActionResult> {
+  const apps = (await listApplications(await requireUserId())).filter(a => a.status === "failed");
+  for (const app of apps) await retryApplication(app);
+  revalidatePath("/", "layout");
+  return { ok: true, message: apps.length ? "Retry started." : "No applications need a retry." };
 }
 
 /** Request Submit on every filled application. Check the screenshots first; this presses the real Submit button. */
@@ -535,12 +543,12 @@ export async function applyTemplateAction(id: string, template: string): Promise
   }
 }
 
-/** Approve a "connect this computer" code from `npx https://lazyapply.online/lazy-apply-0.1.10.tgz`. Reuses the account's runner token if it has one. */
+/** Approve a "connect this computer" code from `npx https://lazyapply.online/lazy-apply-0.1.11.tgz`. Reuses the account's runner token if it has one. */
 export async function approveRunnerLinkAction(code: string): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
     const found = await linkForCode(code);
-    if (!found) return { ok: false, error: "This code has expired or was already used. Run npx https://lazyapply.online/lazy-apply-0.1.10.tgz again for a new one." };
+    if (!found) return { ok: false, error: "This code has expired or was already used. Run npx https://lazyapply.online/lazy-apply-0.1.11.tgz again for a new one." };
     const current = Settings.parse((await getSettings(userId)) ?? {});
     let token = current.runnerToken;
     if (!token || !(await userForRunnerToken(token))) {

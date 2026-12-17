@@ -22,7 +22,7 @@ export default async function Applied() {
         <EmptyState icon={<CheckCircle2 size={26} />} title={s.total ? "Nothing submitted yet" : "Your first submission lands here"}
           body={s.total ? "An application moves here after submission. These are on their way:" : "Search for jobs or paste a job link to prepare an application. Once submitted, it is listed here with the date and the resume you sent."}
           steps={[
-            { label: "Waiting for your Submit", count: s.awaitingSubmit, href: "/dashboard", tone: "signal" },
+            { label: "Needs final review", count: s.awaitingSubmit, href: "/dashboard", tone: "signal" },
             { label: "Ready to approve", count: s.readyToApprove, href: "/dashboard", tone: "go" },
             { label: "Need your answers", count: s.needsDetails, href: "/dashboard", tone: "signal" },
             { label: "Being prepared or filled", count: s.inProgress, href: "/dashboard", tone: "accent" }

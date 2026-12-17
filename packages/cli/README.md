@@ -24,4 +24,4 @@ Needs Node.js 18 or newer and Google Chrome. Works on macOS, Windows and Linux.
 | `npx lazy-apply logout` | Disconnect this computer |
 
 Settings are in `~/.lazy-apply/config.json` and the log in `~/.lazy-apply/runner.log`. Forms are
-filled in a separate Chrome profile (`~/.auto-apply/chrome-profile`), never your everyday one. For manual steps, stop the background runner and run `npx https://lazyapply.online/lazy-apply-0.1.10.tgz start --visible`.
+filled in a separate Chrome profile (`~/.auto-apply/chrome-profile`), never your everyday one. For manual steps, stop the background runner and run `npx https://lazyapply.online/lazy-apply-0.1.11.tgz start --visible`.

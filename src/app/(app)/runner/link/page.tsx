@@ -8,7 +8,7 @@ import { ConnectButton } from "@/components/connect-runner";
 
 export const dynamic = "force-dynamic";
 
-/** Opened by `npx https://lazyapply.online/lazy-apply-0.1.10.tgz`: the signed-in user confirms the code shown in their terminal. */
+/** Opened by `npx https://lazyapply.online/lazy-apply-0.1.11.tgz`: the signed-in user confirms the code shown in their terminal. */
 export default async function RunnerLinkPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   await requireUserId();
   const email = await userEmail();
@@ -38,7 +38,7 @@ export default async function RunnerLinkPage({ searchParams }: { searchParams: P
         ) : (
           <>
             <h1 className="mt-5 text-[22px] font-medium tracking-[-0.02em]">This code has expired</h1>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-muted">Codes last ten minutes and work once. Run <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.10.tgz</code> in your terminal again for a fresh one.</p>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-muted">Codes last ten minutes and work once. Run <code className="kbd">npx https://lazyapply.online/lazy-apply-0.1.11.tgz</code> in your terminal again for a fresh one.</p>
             <Link href="/runner" className="btn-ghost mt-6">Back to Runner</Link>
           </>
         )}

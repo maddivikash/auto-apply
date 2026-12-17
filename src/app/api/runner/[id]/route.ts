@@ -27,6 +27,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     !!app.autoSubmitApproval && app.autoSubmitApproval === app.approvedAt &&
     body.checkedApproval === app.approvedAt && !body.questions?.length &&
     !app.questions.some((q) => q.needsHuman);
+  if (body.status === "filling") delete app.reviewReason;
+  if (body.status === "filled" && !send && app.status === "filling") {
+    app.reviewReason = app.autoSubmitApproval ? "check" : "manual";
+  }
   if (body.status && body.status !== "filling") app.autoSubmitApproval = undefined;
   if (body.screenshotBase64) app.filledScreenshotUrl = await saveFile(`users/${uid}/screenshots/${id}-${Date.now()}.png`, Buffer.from(body.screenshotBase64, "base64"), "image/png");
   if (body.notes?.length) app.runnerNotes = [...(app.runnerNotes || []), ...body.notes].slice(-30);
