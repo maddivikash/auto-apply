@@ -60,11 +60,11 @@ export default async function RunnerPage() {
       <details className="panel group">
         <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[13.5px] md:px-6"><span className="font-medium">Advanced: manual setup with a token</span><span className="text-[12.5px] text-muted group-open:hidden">Show</span><span className="hidden text-[12.5px] text-muted group-open:inline">Hide</span></summary>
         <div className="grid gap-6 border-t border-line p-5 md:grid-cols-[200px_1fr] md:p-6">
-          <div><h2 className="text-[14px] font-semibold">Runner token</h2><p className="mt-1 text-[12.5px] leading-relaxed text-muted">Only for running from the repository. Generating a new one disconnects every runner using the old one.</p></div>
+          <div><h2 className="text-[14px] font-semibold">Runner token</h2><p className="mt-1 text-[12.5px] leading-relaxed text-muted">For an existing source checkout, run the commands below in the project folder. Generating a new one disconnects every runner using the old one.</p></div>
           <div className="space-y-3 text-[13px]">
             {s?.runnerToken ? <CopyField value={s.runnerToken} label="Runner token" /> : <p className="text-muted">No token yet.</p>}
             <ActionButton action={rotateRunnerTokenAction} id="token" pending="Generating" className="btn-ghost">{s?.runnerToken ? "Generate a new token" : "Generate token"}</ActionButton>
-            <pre className="mono overflow-x-auto rounded-[var(--radius-ctl)] border border-line bg-surface-2/60 px-3 py-2.5 text-[12px]">git clone https://github.com/maddivikash/auto-apply{"\n"}cd auto-apply && npm install{"\n"}printf &quot;APP_URL={appUrl}\nRUNNER_TOKEN={s?.runnerToken || "<your token>"}\n&quot; &gt; .env.local{"\n"}npm run runner</pre>
+            <pre className="mono overflow-x-auto rounded-[var(--radius-ctl)] border border-line bg-surface-2/60 px-3 py-2.5 text-[12px]">npm install{"\n"}printf &quot;APP_URL={appUrl}\nRUNNER_TOKEN={s?.runnerToken || "<your token>"}\n&quot; &gt; .env.local{"\n"}npm run runner</pre>
           </div>
         </div>
       </details>

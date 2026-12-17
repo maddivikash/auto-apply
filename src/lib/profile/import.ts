@@ -2,7 +2,7 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import { chatJson } from "../llm/workersai";
 import { Profile } from "./types";
-import { MASTER } from "./master";
+import { z } from "zod";
 
 export async function pdfToText(buf: Uint8Array): Promise<string> {
   const pdf = await getDocumentProxy(buf);
@@ -12,9 +12,9 @@ export async function pdfToText(buf: Uint8Array): Promise<string> {
 
 /** Turn resume text into the structured profile. Only restructures; never invents. */
 export async function textToProfile(text: string): Promise<Profile> {
-  const example = { ...MASTER, roles: MASTER.roles.slice(0, 1).map((r) => ({ ...r, bullets: r.bullets.slice(0, 2) })), projects: MASTER.projects.slice(0, 1) };
+  const schema = z.toJSONSchema(Profile, { io: "input" });
   const system = `You convert a resume into a strict JSON profile. Copy facts exactly; do not invent, merge or embellish. Every bullet from the resume must appear once as a bullet in the profile, lightly cleaned of line-break artifacts. Give each bullet a short id and 1 to 3 lowercase tags describing what it demonstrates (for example "backend", "llm", "leadership", "data"). Group skills under the resume's own headings; if there are none, use sensible groups. Dates stay as written. Return JSON only.`;
-  const user = `Example of the target shape (values are from a different person, do not copy them):\n${JSON.stringify(example, null, 1)}\n\nResume text:\n${text.slice(0, 14000)}`;
+  const user = `Return a JSON object conforming to this schema. Use only the supplied resume for values. Leave absent optional fields empty.\n${JSON.stringify(schema)}\n\nResume text:\n${text.slice(0, 14000)}`;
   const raw = await chatJson<any>([{ role: "system", content: system }, { role: "user", content: user }], { maxTokens: 7000 });
   return Profile.parse(normalizeProfile(raw));
 }

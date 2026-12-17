@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fetchJob } from "../src/lib/jobs/fetch";
 import { tailorResume, sanitize, validate } from "../src/lib/resume/tailor";
-import { renderPdf, masterAsTailored } from "../src/lib/resume/render";
+import type { TailoredResume } from "../src/lib/resume/schema";
+import { renderPdf } from "../src/lib/resume/render";
 import { MASTER } from "../src/lib/profile/master";
 
 const args = process.argv.slice(2);
@@ -44,3 +45,25 @@ async function main() {
   console.log(`${slug}.pdf written, content height ${res.heightPx}px, overflow=${res.overflow}, scale=${res.scale}, trims=${res.trims.join(" > ") || "none"}`);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+/** The master profile rendered as-is, used to check layout without an LLM. */
+function masterAsTailored(): TailoredResume {
+  const [vmock, karomi] = MASTER.roles;
+  const pick = (ids: string[]) => ids.map((id) => vmock.bullets.find((b) => b.id === id)!.text);
+  return {
+    roles: [
+      { company: vmock.company, title: vmock.title, start: vmock.start, end: vmock.end, groups: [
+        { heading: "Agentic AI Workloads in Production", bullets: pick(["agent-prod", "mcp-server", "tool-framework"]) },
+        { heading: "LLM Observability, Evaluation and Cost Control", bullets: pick(["observability", "cost-tracking", "evals-gate"]) },
+        { heading: "Platform, Deployment and Reliability", bullets: pick(["k8s-ops", "internal-tooling", "migration"]) },
+        { heading: "Python, Data and Retrieval", bullets: pick(["latency", "rag"]) }
+      ] },
+      { company: karomi.company, title: karomi.title, start: karomi.start, end: karomi.end, groups: [
+        { heading: karomi.title, bullets: [karomi.bullets[0].text] }
+      ] }
+    ],
+    projects: [{ name: MASTER.projects[0].name, stack: MASTER.projects[0].stack, year: MASTER.projects[0].year, bullets: [MASTER.projects[0].bullets[1]] }],
+    skills: Object.entries(MASTER.skills).slice(0, 6).map(([label, items]) => ({ label, items })),
+    achievements: MASTER.achievements
+  };
+}

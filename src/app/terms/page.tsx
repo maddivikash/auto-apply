@@ -1,5 +1,6 @@
 import { LegalPage } from "../legal-page";
 
+export const metadata = { robots: { index: false, follow: true } };
 export const dynamic = "force-static";
 
 export default function Terms() {

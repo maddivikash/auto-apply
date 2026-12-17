@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Playwright browser type differs between playwright and playwright-core */
 import { launchBrowser } from "../browser";
-import { MASTER } from "../profile/master";
 import type { Profile } from "../profile/types";
 import type { TailoredResume } from "./schema";
 import { DEFAULT_TEMPLATE, resumeHtml, type TemplateId } from "./templates";
@@ -65,7 +64,7 @@ export async function renderPdf(input: TailoredResume, profile: Profile, launch:
         groups.sort((a, b) => b.bullets.join("").length - a.bullets.join("").length)[0].bullets.pop();
         return true;
       }],
-      ["drop last VMock group", (x) => { if (x.roles[0].groups.length > 3) { x.roles[0].groups.pop(); return true; } return false; }],
+      ["drop last group from most recent role", (x) => { if (x.roles[0].groups.length > 3) { x.roles[0].groups.pop(); return true; } return false; }],
       ["font 91%", () => { if (scale > 0.91) { scale = 0.91; return true; } return false; }]
     ];
 
@@ -99,26 +98,4 @@ export async function renderPdf(input: TailoredResume, profile: Profile, launch:
   } finally {
     await browser.close();
   }
-}
-
-/** The master profile rendered as-is, used to check layout without an LLM. */
-export function masterAsTailored(): TailoredResume {
-  const [vmock, karomi] = MASTER.roles;
-  const pick = (ids: string[]) => ids.map((id) => vmock.bullets.find((b) => b.id === id)!.text);
-  return {
-    roles: [
-      { company: vmock.company, title: vmock.title, start: vmock.start, end: vmock.end, groups: [
-        { heading: "Agentic AI Workloads in Production", bullets: pick(["agent-prod", "mcp-server", "tool-framework"]) },
-        { heading: "LLM Observability, Evaluation and Cost Control", bullets: pick(["observability", "cost-tracking", "evals-gate"]) },
-        { heading: "Platform, Deployment and Reliability", bullets: pick(["k8s-ops", "internal-tooling", "migration"]) },
-        { heading: "Python, Data and Retrieval", bullets: pick(["latency", "rag"]) }
-      ] },
-      { company: karomi.company, title: karomi.title, start: karomi.start, end: karomi.end, groups: [
-        { heading: karomi.title, bullets: [karomi.bullets[0].text] }
-      ] }
-    ],
-    projects: [{ name: MASTER.projects[0].name, stack: MASTER.projects[0].stack, year: MASTER.projects[0].year, bullets: [MASTER.projects[0].bullets[1]] }],
-    skills: Object.entries(MASTER.skills).slice(0, 6).map(([label, items]) => ({ label, items })),
-    achievements: MASTER.achievements
-  };
 }
