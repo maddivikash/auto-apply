@@ -25,6 +25,10 @@ export type AdminUser = {
   id: string;
   name: string;
   email: string;
+  deleted?: boolean;
+  savedContactEmail?: string;
+  savedProfileEmail?: string;
+  notificationEmail?: string;
   imageUrl?: string;
   createdAt: string;
   lastSignInAt?: string;
@@ -128,15 +132,15 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
   const [clerkUsers, docs, sprint] = await Promise.all([
     allClerkUsers().catch((e) => {
       console.error("clerk users", e);
-      return [] as ClerkUserLite[];
+      return null;
     }),
-    scanDocs("users/", ["status", "createdAt", "submittedAt", "at", "error", "url", "job.title", "job.company", "title", "body"]),
+    scanDocs("users/", ["status", "createdAt", "submittedAt", "at", "error", "url", "job.title", "job.company", "title", "body", "email", "notifyEmail"]),
     scanDocs("sprint-requests/", ["createdAt", "name", "email", "country", "roles"]).catch(() => [])
   ]);
 
   // One bucket per user id, filled from the document paths.
   type App = { createdAt: string; updatedAt: string; status: string; submittedAt: string | null; error: string | null; url: string; job: string };
-  type Bucket = { hasProfile: boolean; apps: App[]; lastActivityAt: string; runnerSeenAt?: string; apiKey: boolean; emailFailures: number; emailReason?: string };
+  type Bucket = { hasProfile: boolean; apps: App[]; lastActivityAt: string; runnerSeenAt?: string; apiKey: boolean; emailFailures: number; emailReason?: string; profileEmail?: string; settingsEmail?: string; notificationEmail?: string };
   const buckets = new Map<string, Bucket>();
   const bucket = (uid: string) => {
     let b = buckets.get(uid);
@@ -149,12 +153,12 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
     const b = bucket(m[1]);
     const rest = m[2];
     if (d.updatedAt > b.lastActivityAt) b.lastActivityAt = d.updatedAt;
-    if (rest === "profile.json") b.hasProfile = true;
+    if (rest === "profile.json") { b.hasProfile = true; b.profileEmail = d.fields.email ?? undefined; }
     else if (rest.startsWith("applications/")) b.apps.push({ createdAt: d.fields.createdAt ?? d.updatedAt, updatedAt: d.updatedAt, status: d.fields.status ?? "unknown", submittedAt: d.fields.submittedAt, error: d.fields.error, url: d.fields.url ?? "", job: [d.fields["job.title"], d.fields["job.company"]].filter(Boolean).join(" at ") });
     else if (rest === "runner-seen.json") {
       const at = Number(d.fields.at);
       if (at) b.runnerSeenAt = new Date(at).toISOString();
-    } else if (rest === "settings.json") b.apiKey = true; // settings exist once the user has visited Connect or Runner
+    } else if (rest === "settings.json") { b.apiKey = true; b.settingsEmail = d.fields.email ?? undefined; b.notificationEmail = d.fields.notifyEmail ?? undefined; }
     else if (rest.startsWith("notifications/") && (d.fields.title ?? "").startsWith("Notification email not delivered")) {
       b.emailFailures++;
       b.emailReason ??= d.fields.body ?? undefined;
@@ -175,7 +179,7 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
     if (b?.emailFailures) parts.push(`${b.emailFailures} email${b.emailFailures > 1 ? "s" : ""} not delivered`);
     return parts.join("; ") || undefined;
   };
-  const allClerk: AdminUser[] = clerkUsers.map((u) => {
+  const allClerk: AdminUser[] = (clerkUsers ?? []).map((u) => {
     const b = buckets.get(u.id);
     const apps = b?.apps ?? [];
     const sorted = [...apps].sort((a, c) => a.createdAt.localeCompare(c.createdAt));
@@ -205,22 +209,22 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
   });
   const users: AdminUser[] = allClerk;
   // Users who have documents but no Clerk record any more (deleted accounts) still count as activity.
-  for (const [uid, b] of buckets) {
-    if (clerkUsers.some((u) => u.id === uid)) continue;
+  for (const [uid, b] of clerkUsers ? buckets : []) {
+    if (clerkUsers?.some((u) => u.id === uid)) continue;
     const sorted = [...b.apps].sort((a, c) => a.createdAt.localeCompare(c.createdAt));
-    users.push({ id: uid, name: "(deleted account)", email: "", createdAt: sorted[0]?.createdAt ?? b.lastActivityAt, hasProfile: b.hasProfile, applications: b.apps.length, submitted: b.apps.filter((a) => a.status === "submitted").length, failed: b.apps.filter((a) => a.status === "failed").length, waiting: 0, firstApplicationAt: sorted[0]?.createdAt, lastApplicationAt: sorted.at(-1)?.createdAt, lastActivityAt: b.lastActivityAt || undefined, runnerSeenAt: b.runnerSeenAt, apiKey: b.apiKey, emailFailures: b.emailFailures, internal: false });
+    users.push({ id: uid, name: "(deleted account)", email: "", deleted: true, savedContactEmail: b.settingsEmail || b.profileEmail, savedProfileEmail: b.profileEmail, notificationEmail: b.notificationEmail, createdAt: sorted[0]?.createdAt ?? b.lastActivityAt, hasProfile: b.hasProfile, applications: b.apps.length, submitted: b.apps.filter((a) => a.status === "submitted").length, failed: b.apps.filter((a) => a.status === "failed").length, waiting: 0, firstApplicationAt: sorted[0]?.createdAt, lastApplicationAt: sorted.at(-1)?.createdAt, lastActivityAt: b.lastActivityAt || undefined, runnerSeenAt: b.runnerSeenAt, apiKey: b.apiKey, emailFailures: b.emailFailures, internal: false });
   }
   users.sort((a, c) => (c.lastActivityAt ?? c.createdAt).localeCompare(a.lastActivityAt ?? a.createdAt));
 
   // Owner and test accounts are not customers; keep them out of the numbers unless asked for.
   const external = includeInternal ? users : users.filter((u) => !u.internal);
   const externalIds = new Set(external.map((u) => u.id));
-  const allApps = [...buckets.entries()].filter(([uid]) => externalIds.has(uid) || !clerkUsers.some((u) => u.id === uid)).flatMap(([, b]) => b.apps);
+  const allApps = [...buckets.entries()].filter(([uid]) => externalIds.has(uid) || !clerkUsers?.some((u) => u.id === uid)).flatMap(([, b]) => b.apps);
   const emailFailTotal = [...buckets.entries()].filter(([uid]) => externalIds.has(uid)).reduce((a, [, b]) => a + b.emailFailures, 0);
   const emailReason = [...buckets.values()].find((b) => b.emailReason)?.emailReason;
   const userLabel = new Map(users.map((u) => [u.id, u.email || u.name]));
   const failures: Failure[] = [...buckets.entries()]
-    .filter(([uid]) => externalIds.has(uid) || !clerkUsers.some((u) => u.id === uid))
+    .filter(([uid]) => externalIds.has(uid) || !clerkUsers?.some((u) => u.id === uid))
     .flatMap(([uid, b]) => b.apps.filter((a) => a.status === "failed").map((a) => ({ userId: uid, user: userLabel.get(uid) ?? uid, createdAt: a.createdAt, updatedAt: a.updatedAt, url: a.url, job: a.job, error: a.error ?? "(no error recorded)" })))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   // Same bug, different ids/numbers/urls -> one group.

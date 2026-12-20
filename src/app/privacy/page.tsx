@@ -14,7 +14,7 @@ export default function Privacy() {
         <li><strong>Profile.</strong> The work history, education, projects, skills and achievements you type in or import from a resume. This is the only source of facts the resume writer may use.</li>
         <li><strong>Standing answers.</strong> Contact details and answers to common screening questions (work authorization, relocation, notice period, salary expectation, and an optional gender answer for voluntary demographic questions). You control every value.</li>
         <li><strong>Applications.</strong> The job links you submit, the posting text we read from the job board, the tailored resume and its PDF, your answers to that form&apos;s questions, and status notes. If you use the desktop runner, a screenshot of the filled form.</li>
-        <li><strong>Technical.</strong> Server logs with request paths and errors, kept briefly by our hosting provider. No advertising trackers.</li>
+        <li><strong>Technical.</strong> Server logs with request paths and errors, kept briefly by our hosting provider. A random identifier in browser local storage and its latest visit time help us count visitors and see how many are currently active. These counts are approximate and the identifier can be removed by clearing site data. No advertising trackers.</li>
       </ul>
 
       <h2>How we use it</h2>

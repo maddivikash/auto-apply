@@ -4,6 +4,8 @@ import { userId } from "@/lib/auth";
 import { isAdmin, loadAdminData, type AdminUser, type DayCount, type Failure } from "@/lib/admin";
 import { Brand } from "@/components/brand";
 import { sendTestEmailAction } from "./actions";
+import { scanDocs } from "@/lib/docs";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +83,7 @@ function UserRow({ u }: { u: AdminUser }) {
           <div className="min-w-0">
             <div className="truncate text-[13.5px] font-medium">{u.name}</div>
             <div className="truncate text-[12px] text-muted">{u.email || u.id}</div>
+            {u.deleted && <div className="text-[12px] text-muted">{u.savedContactEmail ? `Saved contact: ${u.savedContactEmail}` : "Original login email unavailable"}{u.savedProfileEmail && u.savedProfileEmail !== u.savedContactEmail ? ` · Profile: ${u.savedProfileEmail}` : ""}{u.notificationEmail && u.notificationEmail !== u.savedContactEmail ? ` · Notifications: ${u.notificationEmail}` : ""}</div>}
           </div>
         </div>
       </td>
@@ -104,13 +107,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const range = RANGES.includes(Number(sp.range)) ? Number(sp.range) : 30;
   const includeInternal = sp.internal === "1";
   const d = await loadAdminData(range, includeInternal);
+  const visitorDocs = await scanDocs("visitors/", ["at"]).catch(() => null);
+  const now = new Date(d.fetchedAt).getTime();
+  const visits = visitorDocs?.map((v) => Number(v.fields.at)).filter((at) => Number.isFinite(at) && at > 0 && at <= now) ?? [];
+  const visitors = (windowMs: number) => visits.filter((at) => now - at < windowMs).length;
   const t = d.totals;
   const newD = delta(t.newInRange, t.newPrevious);
   const appD = delta(t.applicationsInRange, t.applicationsPrevious);
-  const shown = sp.show === "all" ? d.users : d.users.slice(0, 40);
+  const currentUsers = d.users.filter((u) => !u.deleted);
+  const deletedUsers = d.users.filter((u) => u.deleted);
+  const shown = sp.show === "all" ? currentUsers : currentUsers.slice(0, 40);
 
   return (
     <div className="min-h-screen bg-bg">
+      <AutoRefresh seconds={30} />
       <header className="flex items-center justify-between border-b border-line px-5 py-3 md:px-8">
         <Link href="/dashboard"><Brand /></Link>
         <nav className="flex items-center gap-1 text-[13px]">
@@ -141,6 +151,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         )}
 
         <section className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Tile label="Visitors live" value={visitorDocs ? n(visitors(5 * 60_000)) : "–"} sub="Active in the last 5 minutes" />
+          <Tile label="Visitors today" value={visitorDocs ? n(visitors(24 * 60 * 60_000)) : "–"} sub="Unique browsers, last 24 hours" />
+          <Tile label="Visitors this week" value={visitorDocs ? n(visitors(7 * 24 * 60 * 60_000)) : "–"} sub="Unique browsers, last 7 days" />
+          <Tile label="Visitors total" value={visitorDocs ? n(visits.length) : "–"} sub="Unique browsers since tracking began" />
+        </section>
+        <p className="mt-2 text-[12px] text-muted">Visitor counts include signed-out visitors and your own visits. Counts are approximate, update every 30 seconds, and begin when tracking is deployed.</p>
+        <section className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Tile label="New users" value={n(t.newInRange)} sub={newD.text} tone={newD.tone} />
           <Tile label="Active users" value={n(t.activeInRange)} sub={`${pct(t.activeInRange, t.users)} of everyone signed in or did something`} />
           <Tile label="Applications" value={n(t.applicationsInRange)} sub={appD.text} tone={appD.tone} />
@@ -192,7 +209,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <section className="panel mt-3 overflow-x-auto p-4">
           <div className="flex items-baseline justify-between gap-3">
             <div className="text-[13px] font-medium">Users, most recently active first</div>
-            {d.users.length > shown.length && <Link href={`/admin?range=${range}&show=all`} className="text-[13px] text-muted underline underline-offset-2">Show all {n(d.users.length)}</Link>}
+            {currentUsers.length > shown.length && <Link href={`/admin?range=${range}&show=all${includeInternal ? "&internal=1" : ""}`} className="text-[13px] text-muted underline underline-offset-2">Show all {n(currentUsers.length)}</Link>}
           </div>
           <table className="mt-3 w-full min-w-[980px] text-[13px]">
             <thead>
@@ -211,6 +228,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </thead>
             <tbody>{shown.map((u) => <UserRow key={u.id} u={u} />)}</tbody>
           </table>
+          {deletedUsers.length > 0 && <details className="mt-4 border-t border-line pt-4"><summary className="cursor-pointer text-[13px] font-medium text-muted">Deleted accounts ({n(deletedUsers.length)})</summary><p className="mt-2 text-[12px] text-muted">Saved contact and notification emails may differ from the original login email.</p><table className="mt-2 w-full min-w-[980px] text-[13px]"><tbody>{deletedUsers.map((u) => <UserRow key={u.id} u={u} />)}</tbody></table></details>}
         </section>
 
         <section className="mt-3 grid gap-3 md:grid-cols-[1fr_1.4fr]">
