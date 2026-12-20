@@ -64,7 +64,7 @@ export async function scrubSamplePhone(uid: string): Promise<number> {
 }
 
 /** Re-render both resume versions of every application that has not been submitted yet. */
-async function rerenderOpenResumes(uid: string, apps: Application[], profile: Profile, fallbackTemplate: Settings["resumeTemplate"]): Promise<number> {
+export async function rerenderOpenResumes(uid: string, apps: Application[], profile: Profile, fallbackTemplate: Settings["resumeTemplate"]): Promise<number> {
   const open = apps.filter((a) => a.variants && a.job && !["submitted", "unsupported", "submit_requested"].includes(a.status));
   if (!open.length) return 0;
   let browser: Awaited<ReturnType<typeof launchBrowser>> | null = null;

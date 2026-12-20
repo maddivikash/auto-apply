@@ -42,7 +42,7 @@ function nextStep(app: Application, open: number): string {
     case "unsupported":
       return "This link is not a Greenhouse, Lever or Ashby job posting, so it cannot be prepared. Ask the user for the posting's direct apply link on one of those boards.";
     case "ready": {
-      const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
+      const drafts = app.questions.filter((q) => q.required && q.source === "ai" && q.needsHuman).length;
       if (drafts) return `Resume is ready. ${drafts} answer${drafts > 1 ? "s were" : " was"} drafted from the user's profile (source "ai") and must be confirmed: read each draft to the user; call accept_drafts to accept them as they are, or answer_questions with the user's edits.${open > drafts ? ` ${open - drafts} other question${open - drafts > 1 ? "s" : ""} still need the user's answer.` : ""}`;
       return open
         ? `Resume is ready. ${open} form question${open > 1 ? "s" : ""} still need the user's answer (see questions where needsHuman is true). Ask the user, then call answer_questions.`
@@ -59,7 +59,7 @@ function nextStep(app: Application, open: number): string {
 }
 
 export function summarize(app: Application, opts: { resume?: boolean } = {}) {
-  const open = app.questions.filter((q) => q.needsHuman).length;
+  const open = app.questions.filter((q) => q.required && q.needsHuman).length;
   return {
     id: app.id,
     url: app.url,
@@ -163,9 +163,9 @@ export async function approve(userId: string, id: string) {
   if (await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   const app = await load(userId, id);
   if (app.status !== "ready") throw new ApiError(409, `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.`);
-  const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
+  const drafts = app.questions.filter((q) => q.required && q.source === "ai" && q.needsHuman).length;
   if (drafts) throw new ApiError(409, `${drafts} AI draft(s) still need the user's confirmation: call accept_drafts or answer_questions first.`);
-  if (app.questions.some(q => q.needsHuman && q.type !== "file")) throw new ApiError(409, "Answer open questions before approval.");
+  if (app.questions.some(q => q.required && q.needsHuman)) throw new ApiError(409, "Answer open questions before approval.");
   app.status = "approved"; app.approvedAt = new Date().toISOString();
   await saveApplication(app);
   return summarize(app);
@@ -203,7 +203,7 @@ export async function formAnswers(userId: string, id: string, allowOpen = false)
   if (!app.resumePdfUrl || !["ready", "approved", "filling", "filled", "submit_requested", "code_required", "failed"].includes(app.status)) throw new ApiError(409, `The resume is not ready yet (${LABEL[app.status].toLowerCase()}).`);
   const settings = withProfileFallback(Settings.parse((await getSettings(userId)) ?? {}), await getProfile(userId));
   refreshAnswers(app, settings, await getBank(userId));
-  const open = app.questions.filter((q) => q.needsHuman);
+  const open = app.questions.filter((q) => q.required && q.needsHuman);
   if (open.length && !allowOpen) throw new ApiError(409, `${open.length} question(s) still need the user's answer: ${open.map((q) => q.label).join("; ")}. Call answer_questions first, or pass allowOpen to get the partial form.`);
   const contact = stripSecrets(settings);
   return {
@@ -213,7 +213,7 @@ export async function formAnswers(userId: string, id: string, allowOpen = false)
     resumePdfUrl: signedPdfUrl(origin(), userId, app.id),
     resumeFileName: resumeFileName(settings.firstName, settings.lastName),
     contact,
-    fields: app.questions.map((q) => ({ id: q.id, label: q.label, type: q.type, required: q.required, options: q.options, value: q.answer ?? (q.type === "file" ? (/resume|\bcv\b|curriculum/i.test(q.label) ? "<attach resumePdfUrl>" : q.required ? "<file required: ask the user>" : "<optional upload: skip>") : ""), needsHuman: q.needsHuman })),
+    fields: app.questions.map((q) => ({ id: q.id, label: q.label, type: q.type, required: q.required, options: q.options, value: (q.source === "ai" && q.needsHuman ? undefined : q.answer) ?? (q.type === "file" ? (/resume|\bcv\b|curriculum/i.test(q.label) ? "<attach resumePdfUrl>" : q.required ? "<file required: ask the user>" : "<optional upload: skip>") : ""), needsHuman: q.needsHuman })),
     instructions: [
       "Open applyUrl in the browser. Fill the contact fields from `contact` (firstName, lastName, email, phone, location, linkedin, github, website).",
       "For every entry in `fields`, find the form field by label and enter `value`; for select fields choose the option that matches `value`. Upload the PDF at resumePdfUrl only where the form asks for a resume or CV; leave optional uploads such as a cover letter empty unless the user gives you one.",

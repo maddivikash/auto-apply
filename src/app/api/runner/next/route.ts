@@ -39,8 +39,12 @@ export async function GET(req: Request) {
   for (const app of work) {
     if ((app.status === "submit_requested" || app.status === "code_required") &&
         await claimSubmission(uid, app.id, app.status)) {
-      return Response.json({ work: [app], settings: merged });
+      return Response.json({ work: [runnerPayload(app)], settings: merged });
     }
   }
-  return Response.json({ work: work.filter(a => a.status === "approved").slice(0, 1), settings: merged });
+  return Response.json({ work: work.filter(a => a.status === "approved").slice(0, 1).map(runnerPayload), settings: merged });
+}
+
+function runnerPayload<T extends { questions: { source?: string; needsHuman: boolean; answer?: string }[] }>(app: T): T {
+  return { ...app, questions: app.questions.map(q => q.source === "ai" && q.needsHuman ? { ...q, answer: undefined } : q) };
 }

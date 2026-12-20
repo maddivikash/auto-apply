@@ -2,7 +2,7 @@ import { CheckCircle2, CircleDashed } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { getSettings } from "@/lib/store";
 import { runnerSeen } from "@/lib/runner-link";
-import { rotateRunnerTokenAction } from "../../actions";
+import { disconnectRunnerAction, rotateRunnerTokenAction } from "../../actions";
 import { PageHeader } from "@/components/page-header";
 import { ActionButton } from "@/components/action-button";
 import { CopyField } from "@/components/copy-field";
@@ -14,11 +14,11 @@ const ago = (ms: number) => { const s = Math.round(ms / 1000); return s < 90 ? "
 const where = (client: string) => { const os = /darwin/.test(client) ? "macOS" : /win32/.test(client) ? "Windows" : /linux/.test(client) ? "Linux" : ""; return /cli/.test(client) ? `the lazy-apply CLI${os ? ` on ${os}` : ""}` : "a runner started from the repository"; };
 
 /** Connection state from the runner's last heartbeat, worked out once per request. */
-async function connection(uid: string) {
+async function connection(uid: string, hasToken: boolean) {
   const seen = await runnerSeen(uid);
   const age = seen ? Date.now() - seen.at : Infinity;
   // The runner polls every few seconds and reports in at most once a minute, so three minutes of silence means it stopped.
-  const online = age < 3 * 60_000;
+  const online = hasToken && age < 3 * 60_000;
   const title = online ? "Connected" : seen ? "Not running right now" : "Not connected yet";
   const detail = online
     ? `Last seen ${ago(age)}, from ${where(seen!.client)}. Approved applications are filled automatically.`
@@ -29,19 +29,21 @@ async function connection(uid: string) {
 
 export default async function RunnerPage() {
   const uid = await requireUserId();
-  const [s, { online, title, detail }] = await Promise.all([getSettings(uid), connection(uid)]);
+  const s = await getSettings(uid);
+  const { online, title, detail } = await connection(uid, !!s?.runnerToken);
   const appUrl = process.env.APP_URL || "http://localhost:3000";
   return (
     <div className="space-y-6">
       <AutoRefresh seconds={online ? 60 : 10} />
       <PageHeader title="Runner" description="Set up the runner once per computer. Keep it running and your computer awake. Auto apply submits when checks pass. Choose Review first to check the form yourself." />
 
-      <section className="panel flex items-center gap-4 p-5 md:px-6">
+      <section className="panel flex flex-wrap items-center gap-4 p-5 md:px-6">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${online ? "bg-go-soft text-go" : "bg-surface-2 text-faint"}`}>{online ? <CheckCircle2 size={20} /> : <CircleDashed size={20} />}</span>
         <div className="min-w-0">
           <div className="text-[15px] font-medium">{title}</div>
           <p className="mt-0.5 text-[13px] text-muted">{detail}</p>
         </div>
+        {s?.runnerToken && <ActionButton action={disconnectRunnerAction} id="runner" pending="Disconnecting" className="btn-ghost ml-auto">Disconnect runner</ActionButton>}
       </section>
 
       <section className="panel grid gap-6 p-5 md:grid-cols-[200px_1fr] md:p-6">

@@ -106,7 +106,7 @@ const appKey = (userId: string, id: string) => `users/${userId}/applications/${i
 
 export function requireAnswers(app: Application) {
   if (!["approved", "submit_requested", "filled"].includes(app.status) ||
-      !app.questions.some(q => q.needsHuman && q.type !== "file")) return false;
+      !app.questions.some(q => q.required && q.needsHuman)) return false;
   app.status = "ready";
   delete app.approvedAt;
   delete app.autoSubmitApproval;
@@ -116,7 +116,7 @@ export function requireAnswers(app: Application) {
 /** Called only after an answer write. Reading a page never grants approval. */
 export async function saveAnsweredApplication(app: Application) {
   if (app.autoAfterAnswers && app.status === "ready" && app.job && app.resumePdfUrl &&
-      !app.error && !app.submittedAt && !app.questions.some(q => q.needsHuman ||
+      !app.error && !app.submittedAt && !app.questions.some(q => (q.required && q.needsHuman) ||
         (q.required && q.type !== "file" && !q.answer?.trim()))) {
     app.status = "approved";
     app.approvedAt = app.autoSubmitApproval = new Date().toISOString();

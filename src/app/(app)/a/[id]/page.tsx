@@ -12,7 +12,7 @@ import { Settings } from "@/lib/profile/types";
 import { requireAnswers } from "@/lib/store";
 import { refreshAnswers, withProfileFallback } from "@/lib/apply/answers";
 import { markStale } from "@/lib/apply/stale";
-import { openQuestions } from "@/lib/stats";
+import { openQuestions, requiredOpenQuestions } from "@/lib/stats";
 import { retryApplicationAction, fillAndSubmitAction, approveAction, deleteAction, reprocessAction, requestSubmitAction, saveAnswersAction, submitCodeAction, markSubmittedAction, requestNewCodeAction, chooseResumeAction, acceptDraftsAction, redraftAction, applyTemplateAction } from "../../../actions";
 import { TemplateSwitch } from "@/components/template-switch";
 import { ResumeFrame } from "@/components/resume-frame";
@@ -56,7 +56,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
   if (markStale(app)) await saveApplication(app);
   if (profile && (await repairMatches(app, profile))) await saveApplication(app);
   // Answers follow the current Profile and Answers pages, not the moment the link was pasted.
-  if (refreshAnswers(app, withProfileFallback(Settings.parse(settings ?? {}), profile), bank) && (requireAnswers(app) || app.status === "ready")) await saveApplication(app);
+  if (refreshAnswers(app, withProfileFallback(Settings.parse(settings ?? {}), profile), bank)) { requireAnswers(app); await saveApplication(app); }
   const sample = app.status !== "submitted" && sampleContact(app, settings?.email || profile?.email);
   const answerCountry = singleJobCountry(app.job?.location);
   const waitingForCode = app.status === "code_required" && !app.verificationCode;
@@ -68,7 +68,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
   const open = openQuestions(app);
   const answered = app.questions.filter((q) => !open.includes(q) && q.type !== "file");
   const files = app.questions.filter((q) => q.type === "file");
-  const blocked = open.some((q) => q.type !== "file");
+  const requiredOpen = requiredOpenQuestions(app);
+  const blocked = requiredOpen.length > 0;
   const step = app.status === "ready" ? 1 : ["approved", "filling"].includes(app.status) ? 2 : ["filled", "submit_requested", "code_required", "submitted"].includes(app.status) ? 3 : 0;
 
   return (
@@ -87,18 +88,18 @@ export default async function ApplicationPage({ params, searchParams }: { params
           <div className="flex flex-wrap items-center gap-2.5">
             {repeatedFailure(app) ? <span className="pill bg-signal-soft text-signal">Auto apply paused</span>
               : sample ? <span className="pill bg-signal-soft text-signal">Update contact details</span>
-              : <StatusBadge status={app.status} needsDetails={open.length > 0} />}
-            {app.status === "ready" && open.length > 0 && <a href="#answers" className="btn-ghost h-9">Answer {open.length} question{open.length > 1 ? "s" : ""}</a>}
-            {!sample && app.status === "ready" && !open.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go h-9">Fill and submit</ActionButton>}
-            {!sample && app.status === "filled" && !open.length && <ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go h-9">{app.error ? "Submit again" : "Submit application"}</ActionButton>}
+              : <StatusBadge status={app.status} needsDetails={blocked} />}
+            {app.status === "ready" && requiredOpen.length > 0 && <a href="#answers" className="btn-ghost h-9">Answer {requiredOpen.length} required question{requiredOpen.length > 1 ? "s" : ""}</a>}
+            {!sample && app.status === "ready" && !requiredOpen.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go h-9">Fill and submit</ActionButton>}
+            {!sample && app.status === "filled" && !requiredOpen.length && <ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go h-9">{app.error ? "Submit again" : "Submit application"}</ActionButton>}
             {app.status === "code_required" && !app.verificationCode && <a href="#top-code" className="btn-primary h-9">Enter the email code</a>}
             {["approved", "filling"].includes(app.status) && <span className="text-[12.5px] text-muted">The runner is filling the form</span>}
           </div>
         </div>
-        <div className="mt-6"><StageTrack status={app.status} needsDetails={open.length > 0} /></div>
+        <div className="mt-6"><StageTrack status={app.status} needsDetails={blocked} /></div>
       </div>
 
-      {!sample && app.status === "filled" && !open.length && (
+      {!sample && app.status === "filled" && !requiredOpen.length && (
         <Notice tone="signal">{app.error
           ? "We couldn’t confirm submission. Check your email or the employer’s site before trying again."
           : app.reviewReason === "check"
@@ -148,7 +149,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
                   <input type="hidden" name="id" value={app.id} />
                   {open.length > 0 && (
                     <div className="border-b border-line px-5 py-4">
-                      <h3 className="flex items-center gap-2 text-[13px] font-medium text-signal"><span className="h-1.5 w-1.5 rounded-full bg-signal" />Answer before filling</h3>
+                      <h3 className="flex items-center gap-2 text-[13px] font-medium text-signal"><span className="h-1.5 w-1.5 rounded-full bg-signal" />Questions to review</h3>
+                      <p className="mt-1 text-[12px] text-muted">Only questions marked required must be answered before continuing.</p>
                       <div className="mt-3 space-y-4">{open.map((q) => <QuestionField key={q.id} q={q} appId={app.id} />)}</div>
                     </div>
                   )}
@@ -176,7 +178,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
               <ol className="divide-rows">
                 <Step n={1} title="Approve" state={step === 1 ? "current" : step > 1 ? "done" : "later"} body="Choose filling only to review the form first. Fill and submit sends this application automatically if checks pass.">
                   {app.status === "ready" && <div className="mt-3 flex flex-wrap items-center gap-3">{!blocked && <ActionButton action={approveAction} id={app.id} pending="Approving" className="btn-ghost">Fill only</ActionButton>}
-                    {!open.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go">Fill and submit</ActionButton>}
+                    {!requiredOpen.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go">Fill and submit</ActionButton>}
                     {blocked && <span className="text-[12.5px] text-signal">Answer the required questions first.</span>}</div>}
                 </Step>
                 <Step n={2} title="The runner fills the form" state={step === 2 ? "current" : step > 2 ? "done" : "later"} body="It types every answer, attaches the PDF and leaves a screenshot.">
@@ -184,7 +186,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
                   {app.filledScreenshotUrl && <a className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline" href={fileHref(app.id, "screenshot", app.filledScreenshotUrl)} target="_blank" rel="noreferrer"><Camera size={14} /> View the screenshot</a>}
                 </Step>
                 <Step n={3} title="Submit application" state={app.status === "submitted" ? "done" : step === 3 ? "current" : "later"} body="If you chose filling only or a check needs attention, review the form before submitting.">
-                  {!sample && app.status === "filled" && !open.length && <div className="mt-3"><ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go">Submit application</ActionButton></div>}
+                  {!sample && app.status === "filled" && !requiredOpen.length && <div className="mt-3"><ActionButton action={requestSubmitAction} id={app.id} pending="Submitting" className="btn-go">Submit application</ActionButton></div>}
                   {app.status === "code_required" && <p className="mt-2 text-[12.5px] text-muted">{app.verificationCode ? "Code received. The runner is entering it." : "Waiting for the verification code above."}</p>}
                   {["filled", "submit_requested", "code_required"].includes(app.status) && (
                     <p className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">Finished it yourself in the runner&apos;s browser window? <ActionButton action={markSubmittedAction} id={app.id} pending="Saving" className="btn-quiet h-7 px-2 text-[12.5px] underline underline-offset-2">Mark as submitted</ActionButton></p>

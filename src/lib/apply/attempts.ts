@@ -25,7 +25,7 @@ export function retryState(app: Application) {
   if (!app.resumePdfUrl || !app.job) {
     app.status = "queued";
     app.autoAfterPrep = auto;
-  } else if (app.questions.some(q => q.needsHuman)) {
+  } else if (app.questions.some(q => q.required && q.needsHuman)) {
     app.status = "ready";
     app.autoAfterAnswers = auto;
   } else {

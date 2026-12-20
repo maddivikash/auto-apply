@@ -2,7 +2,7 @@
 
 import { repeatedFailure, retryState, sampleContact } from "@/lib/apply/attempts";
 import { automationPaused, trialExhausted } from "@/lib/docs";
-import { openQuestions } from "@/lib/stats";
+import { requiredOpenQuestions } from "@/lib/stats";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { nanoid } from "nanoid";
@@ -114,10 +114,10 @@ async function approve(id: string, autoSubmit: boolean): Promise<ActionResult> {
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (app.status !== "ready") return { ok: false, error: `Cannot approve while it is ${LABEL[app.status].toLowerCase()}.` };
-    const drafts = app.questions.filter((q) => q.source === "ai" && q.needsHuman).length;
+    const drafts = app.questions.filter((q) => q.required && q.source === "ai" && q.needsHuman).length;
     if (drafts) return { ok: false, error: `${drafts} AI draft${drafts > 1 ? "s" : ""} still need your confirmation. Edit or accept them first.` };
-    if (app.questions.some(q => q.needsHuman && q.type !== "file")) return { ok: false, error: "Save your answers before approving." };
-    if (autoSubmit && (!app.resumePdfUrl || !app.job || openQuestions(app).length)) {
+    if (app.questions.some(q => q.required && q.needsHuman)) return { ok: false, error: "Save your answers before approving." };
+    if (autoSubmit && (!app.resumePdfUrl || !app.job || requiredOpenQuestions(app).length)) {
       return { ok: false, error: "Review your resume and finish answering questions before submitting." };
     }
     app.status = "approved"; app.approvedAt = new Date().toISOString();
@@ -140,7 +140,7 @@ export async function requestSubmitAction(id: string): Promise<ActionResult> {
     if (!app) return { ok: false, error: "This application no longer exists." };
     if (sampleContact(app)) return { ok:false, error:"Replace the sample contact details and regenerate the application." };
     if (app.status !== "filled") return { ok: false, error: "The runner has to fill the form before you can submit." };
-    const open = openQuestions(app);
+    const open = requiredOpenQuestions(app);
     if (open.length) return { ok: false, error: `Answer ${open.length === 1 ? "this first" : `these ${open.length} first`}: ${open.map((q) => q.label).join("; ").slice(0, 200)}. The site will not accept the form without them.` };
     app.status = "submit_requested"; await saveApplication(app);
     revalidatePath("/", "layout");
@@ -342,6 +342,19 @@ export async function rotateRunnerTokenAction(): Promise<ActionResult> {
   }
 }
 
+export async function disconnectRunnerAction(): Promise<ActionResult> {
+  try {
+    const userId = await requireUserId();
+    const current = Settings.parse((await getSettings(userId)) ?? {});
+    if (current.runnerToken) await deleteRunnerToken(current.runnerToken);
+    await saveSettings(userId, { ...current, runnerToken: "" });
+    revalidatePath("/runner");
+    return { ok: true, message: "Runner disconnected. Connect it again when you want to fill applications." };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not disconnect the runner." };
+  }
+}
+
 /** Personal API key for the connector API (custom connectors, scripts). MCP clients sign in with OAuth instead. */
 export async function rotateApiKeyAction(): Promise<ActionResult> {
   try {
@@ -376,7 +389,7 @@ export async function approveAllAction(): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
     if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
-    const apps = (await listApplications(userId)).filter((a) => a.status === "ready" && !sampleContact(a) && !a.questions.some((q) => q.needsHuman));
+    const apps = (await listApplications(userId)).filter((a) => a.status === "ready" && !sampleContact(a) && !requiredOpenQuestions(a).length);
     if (!apps.length) return { ok: false, error: "Nothing to approve: every ready application still has an open question, or none is ready." };
     const now = new Date().toISOString();
     await Promise.all(apps.map((a) => { a.status = "approved"; a.approvedAt = now; return saveApplication(a); }));
@@ -402,7 +415,7 @@ export async function retryApplicationAction(id: string): Promise<ActionResult> 
   if (repeatedFailure(app)) return { ok:false, error:"Apply manually or browse other jobs." };
   await retryApplication(app);
   revalidatePath("/", "layout");
-  return { ok: true, message: openQuestions(app).length ? "Complete the remaining answers to continue." : "Trying again." };
+  return { ok: true, message: requiredOpenQuestions(app).length ? "Complete the remaining answers to continue." : "Trying again." };
 }
 
 export async function retryFailedAction(): Promise<ActionResult> {
@@ -420,7 +433,7 @@ export async function submitAllAction(): Promise<ActionResult> {
     const userId = await requireUserId();
     if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const all = (await listApplications(userId)).filter((a) => a.status === "filled");
-    const apps = all.filter((a) => !openQuestions(a).length && !sampleContact(a));
+    const apps = all.filter((a) => !requiredOpenQuestions(a).length && !sampleContact(a));
     if (!apps.length) return { ok: false, error: all.length ? `${all.length === 1 ? "This application needs" : "These applications need"} your answers before Submit.` : "No filled applications are waiting for Submit." };
     await Promise.all(apps.map((a) => { a.status = "submit_requested"; return saveApplication(a); }));
     revalidatePath("/", "layout");

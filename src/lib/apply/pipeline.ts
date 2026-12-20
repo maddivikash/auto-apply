@@ -157,7 +157,7 @@ export async function processApplication(userId: string, id: string): Promise<vo
     refreshAnswers(app, settings, await getBank(userId));
     app.error = undefined;
     app.editedAt = undefined;
-    const open = app.questions.filter((q) => q.needsHuman).length;
+    const open = app.questions.filter((q) => q.required && q.needsHuman).length;
     if (auto && !open && app.resumePdfUrl && app.job) {
       app.approvedAt = app.autoSubmitApproval = new Date().toISOString();
       await step("approved");

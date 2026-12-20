@@ -11,7 +11,7 @@ import { Settings } from "@/lib/profile/types";
 import { requireAnswers } from "@/lib/store";
 import { refreshAnswers, withProfileFallback } from "@/lib/apply/answers";
 import { markStale } from "@/lib/apply/stale";
-import { summarize, openQuestions } from "@/lib/stats";
+import { summarize, requiredOpenQuestions } from "@/lib/stats";
 import { approveAllAction, submitAllAction, chooseResumeAction, retryFailedAction } from "../../actions";
 import { ActionButton } from "@/components/action-button";
 import { ResumeToggle } from "@/components/resume-toggle";
@@ -43,7 +43,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   await Promise.all(apps.filter((a) => markStale(a)).map((a) => saveApplication(a)));
   // Scores written as 0 by the old template-switch bug are repaired here too, not only when the application is opened.
   if (profile) await Promise.all(apps.map(async (a) => { if (await repairMatches(a, profile).catch(() => false)) await saveApplication(a); }));
-  await Promise.all(apps.filter(a => refreshAnswers(a, known, bank) && requireAnswers(a)).map(saveApplication));
+  await Promise.all(apps.filter(a => { const changed = refreshAnswers(a, known, bank); if (changed) requireAnswers(a); return changed; }).map(saveApplication));
   const s = summarize(apps);
   const retryable = apps.filter(a => a.status === "failed" && !repeatedFailure(a)).length;
   const fallback = apps.filter(repeatedFailure).map(a => ({ id:a.id, url:a.url, title:a.job ? a.job.company + ", " + a.job.title : a.url }));
@@ -114,7 +114,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         ) : (
           <ul className="panel divide-rows overflow-hidden">
             {apps.map((a) => {
-              const open = openQuestions(a).length;
+              const open = requiredOpenQuestions(a).length;
               const date = new Date(a.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
               if (paused && !["submitted","failed","unsupported"].includes(a.status)) return (
                 <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-4">

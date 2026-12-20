@@ -32,12 +32,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     recordFailure(app);
   }
   if (body.status === "filled" && !body.error) delete app.failedAttempts;
+  const hasRequiredQuestions = !!body.questions?.some(q => q.required);
   const pausedAuto = app.status === "filling" && !!app.autoSubmitApproval &&
-    app.autoSubmitApproval === app.approvedAt && !body.error && !!body.questions?.length;
+    app.autoSubmitApproval === app.approvedAt && !body.error && hasRequiredQuestions;
   const send = !sampleEmail && app.status === "filling" && body.status === "filled" && !body.error && !body.notes?.some(n => /^(Ticked:|No answer for required:)|acknowledgement/i.test(n)) &&
     !!app.autoSubmitApproval && app.autoSubmitApproval === app.approvedAt &&
-    body.checkedApproval === app.approvedAt && !body.questions?.length &&
-    !app.questions.some((q) => q.needsHuman);
+    body.checkedApproval === app.approvedAt && !hasRequiredQuestions &&
+    !app.questions.some((q) => q.required && q.needsHuman);
   if (body.status === "filling") delete app.reviewReason;
   if (body.status === "filled" && !send && app.status === "filling") {
     app.reviewReason = app.autoSubmitApproval ? "check" : "manual";
@@ -57,7 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     app.status = body.status;
     if (send) app.status = "submit_requested";
     else if (body.status === "submitted") { app.submittedAt = new Date().toISOString(); await saveApplication(app); await addNotification({ userId: uid, kind: "submitted", applicationId: id, title: `Submitted to ${app.job?.company}` }); await emailSubmitted(to, app); }
-    else if (body.status === "filled" && app.questions.some(q => q.needsHuman && q.type !== "file")) {
+    else if (body.status === "filled" && app.questions.some(q => q.required && q.needsHuman)) {
       if (pausedAuto) {
         app.status = "ready";
         app.autoAfterAnswers = true;

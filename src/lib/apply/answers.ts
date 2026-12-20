@@ -69,7 +69,8 @@ export function refreshAnswers(app: Application, settings: Settings, bank?: Answ
   if (!ANSWERS_MATTER(app)) return false;
   let changed = false;
   for (const q of app.questions) {
-    if ((q.source === "user" || q.source === "ai") && q.answer) continue;
+    const staleSampleEmail = /e-?mail/i.test(q.label) && /@example\.(com|net|org)$/i.test(q.answer?.trim() || "") && !!settings.email && !/@example\.(com|net|org)$/i.test(settings.email.trim());
+    if ((q.source === "user" || q.source === "ai") && q.answer && !staleSampleEmail) continue;
     // Explicit country-specific answers override inferred work eligibility.
     const saved = bank && bankAnswer(bank, q, app.job?.company, app.job?.location);
     let a: { value: string; source: QuestionState["source"] } | null | undefined = answerFor(settings, q.label, q.options, q.type, { jobLocation: app.job?.location });
