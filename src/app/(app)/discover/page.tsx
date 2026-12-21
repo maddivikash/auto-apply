@@ -12,6 +12,7 @@ import { getProfile, getSettings, saveSettings } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
 import { withProfileFallback } from "@/lib/apply/answers";
 import { allCompanies, allListings, recentListings, rankListings, fieldsOf, JOB_FIELDS, type JobField } from "@/lib/jobs/boards";
+import { searchCountryForLocation } from "@/lib/jobs/countries";
 import type { Board } from "@/lib/jobs/fetch";
 import { addCompanyAction, setSearchCountryAction } from "../../actions";
 import { PageHeader } from "@/components/page-header";
@@ -52,7 +53,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const sort = sp.sort === "newest" ? "newest" : "match";
   const recent = recentListings(listings, posted);
   const countryFilter = location.replace(/,\s*remote$/i, "").trim();
-  const selected = country && countryFilter.toLowerCase() === country.toLowerCase() ? country : undefined;
+  const selected = searchCountryForLocation(countryFilter) || (country && countryFilter.toLowerCase() === country.toLowerCase() ? country : undefined);
   let ranked = rankListings(recent, { profile, searchCountry: selected, strictCountry: true, query: q, location, limit: recent.length, boards: boards.length ? boards : undefined, field });
   // By time, not by text: boards write dates with different time-zone offsets.
   if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0));
