@@ -54,6 +54,8 @@ async function run(model: string, body: Record<string, unknown>, timeoutMs: numb
   const res = data.result;
   // gpt-oss returns the Responses-style shape; Llama returns { response }.
   if (typeof res?.response === "string") return res.response;
+  // Workers AI JSON mode can return the object directly instead of a JSON string.
+  if (res?.response && typeof res.response === "object" && !Array.isArray(res.response)) return JSON.stringify(res.response);
   if (Array.isArray(res?.output)) {
     const msg = (res.output as { type?: string; content?: { text?: string }[] }[]).find((o) => o.type === "message");
     const text = msg?.content?.map((c) => c.text || "").join("") || "";
@@ -63,22 +65,22 @@ async function run(model: string, body: Record<string, unknown>, timeoutMs: numb
   throw new Error(`Unexpected Workers AI response shape: ${JSON.stringify(res).slice(0, 300)}`);
 }
 
-function payload(model: string, messages: Msg[], maxTokens: number): Record<string, unknown> {
+function payload(model: string, messages: Msg[], maxTokens: number, jsonMode = false): Record<string, unknown> {
   if (model.includes("gpt-oss")) {
     const instructions = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
     const input = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }));
     return { instructions, input, reasoning: { effort: REASONING }, max_output_tokens: maxTokens };
   }
-  return { messages, max_tokens: maxTokens };
+  return { messages, max_tokens: maxTokens, ...(jsonMode && model === FALLBACK_MODEL ? { response_format: { type: "json_object" } } : {}) };
 }
 
-export async function chat(messages: Msg[], opts: { model?: string; maxTokens?: number } = {}): Promise<string> {
+export async function chat(messages: Msg[], opts: { model?: string; maxTokens?: number; jsonMode?: boolean } = {}): Promise<string> {
   const maxTokens = opts.maxTokens ?? 4000;
   const requested = opts.model || WRITER_MODEL;
   const primaryDemoted = requested !== FALLBACK_MODEL && Date.now() < primarySlowUntil;
   const model = primaryDemoted ? FALLBACK_MODEL : requested;
   try {
-    return await run(model, payload(model, messages, maxTokens), model === FALLBACK_MODEL ? FALLBACK_TIMEOUT_MS : TIMEOUT_MS);
+    return await run(model, payload(model, messages, maxTokens, opts.jsonMode), model === FALLBACK_MODEL ? FALLBACK_TIMEOUT_MS : TIMEOUT_MS);
   } catch (e) {
     if (!(e instanceof WorkersAiUnavailable) || model === FALLBACK_MODEL) {
       if (e instanceof WorkersAiUnavailable) throw new Error(`The resume writer is not responding (${e.message}). Press Try again in a minute.`);
@@ -87,7 +89,7 @@ export async function chat(messages: Msg[], opts: { model?: string; maxTokens?: 
     primarySlowUntil = Date.now() + DEMOTE_MS;
     console.warn(`Workers AI: ${e.message}; retrying with ${FALLBACK_MODEL}`);
     try {
-      return await run(FALLBACK_MODEL, payload(FALLBACK_MODEL, messages, maxTokens), FALLBACK_TIMEOUT_MS);
+      return await run(FALLBACK_MODEL, payload(FALLBACK_MODEL, messages, maxTokens, opts.jsonMode), FALLBACK_TIMEOUT_MS);
     } catch (e2) {
       const second = e2 instanceof Error ? e2.message : String(e2);
       throw new Error(`The resume writer is not responding (${e.message}; fallback ${second}). Press Try again in a minute.`);
@@ -95,12 +97,36 @@ export async function chat(messages: Msg[], opts: { model?: string; maxTokens?: 
   }
 }
 
-/** Ask for JSON and parse it, tolerating code fences and stray prose around the object. */
+/** Parse one complete object without treating braces inside a quoted string as delimiters. */
+export function parseModelObject<T>(text: string): T {
+  const start = text.indexOf("{");
+  if (start < 0) throw new SyntaxError("No JSON object");
+  let depth = 0, quoted = false, escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) return JSON.parse(text.slice(start, i + 1)) as T;
+  }
+  throw new SyntaxError("Incomplete JSON object");
+}
+
+/** Retry a malformed model response once, using JSON mode on the fallback model. */
 export async function chatJson<T>(messages: Msg[], opts: { model?: string; maxTokens?: number } = {}): Promise<T> {
-  const text = await chat(messages, opts);
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start < 0 || end < 0) throw new Error(`No JSON object in model output: ${text.slice(0, 200)}`);
-  return JSON.parse(cleaned.slice(start, end + 1)) as T;
+  const first = await chat(messages, { ...opts, jsonMode: true });
+  try { return parseModelObject<T>(first); }
+  catch {
+    console.warn("Workers AI returned malformed JSON; retrying with the fallback model.");
+    const retryMessages: Msg[] = [...messages, { role: "user", content: "The previous response was not valid JSON. Try again and return one complete valid JSON object only. Preserve the original instructions and use only the supplied facts." }];
+    try {
+      const retry = await chat(retryMessages, { ...opts, model: FALLBACK_MODEL, jsonMode: true });
+      return parseModelObject<T>(retry);
+    } catch {
+      throw new Error("We couldn't prepare this result because the AI service returned an incomplete response. Please try again.");
+    }
+  }
 }
