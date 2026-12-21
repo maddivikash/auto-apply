@@ -10,7 +10,7 @@ import { ScoreRing } from "@/components/score-ring";
 import { HowItWorks, RewriteDemo } from "@/components/landing-interactive";
 import { AutoApplyDemo } from "@/components/auto-apply-demo";
 import { TemplateCarousel } from "@/components/template-carousel";
-import { FREE_APPLICATIONS, PLANS } from "@/lib/plans";
+import { FREE_APPLICATIONS, getPlans } from "@/lib/plans";
 
 /** Screen recordings of the real app in test mode, with a fictional applicant. Made by scripts/record-how.mts. */
 const HOW = [
@@ -125,7 +125,7 @@ export default async function Landing() {
         <div className="eyebrow">Pricing</div>
         <h2 className="display mt-3 text-[32px] sm:text-[42px]">Start free. Pay once when you need more.</h2>
         <p className="mt-4 max-w-2xl text-[15px] text-muted">Browse jobs and apply manually for free. Your first {FREE_APPLICATIONS} submitted applications through Lazy Apply are free. After that, get 100 more applications with a one-time payment. No subscription or expiration.</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">{PLANS.map((plan) => <div key={plan.region} className="rounded-[16px] border border-line p-5"><div className="text-sm text-muted">{plan.region}</div><div className="mt-2 text-[28px] font-medium">{plan.price}</div><p className="mt-1 text-sm text-muted">100 additional applications · one-time payment</p></div>)}</div>
+        <div className="mt-6 grid gap-3">{getPlans().map((plan) => <div key={plan.region} className="rounded-[16px] border border-line p-5"><div className="text-sm text-muted">{plan.sale || plan.region}</div><div className="mt-2 text-[28px] font-medium">{plan.price} {plan.regular && <s className="text-base text-muted">{plan.regular}</s>}</div><p className="mt-1 text-sm text-muted">100 additional applications · one-time payment</p></div>)}</div>
         <p className="mt-4 text-[13px] text-muted">MCP uses the same application allowance. A separate subscription or usage charges may apply with your AI assistant provider.</p>
       </section>
 

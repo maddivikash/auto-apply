@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { PLANS } from "./plans";
+import { getPlans } from "./plans";
 
 function reference(uid: string, secret: string) {
   return uid + "-" + createHmac("sha256", secret).update("credits:" + uid).digest("hex");
@@ -7,8 +7,8 @@ function reference(uid: string, secret: string) {
 
 export function accountPlans(uid: string) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  return PLANS.map(plan => {
-    const id = plan.price.startsWith("₹") ? process.env.STRIPE_INR_LINK_ID : process.env.STRIPE_USD_LINK_ID;
+  return getPlans().map(plan => {
+    const id = plan.sale ? process.env.STRIPE_USD_SALE_LINK_ID : process.env.STRIPE_USD_LINK_ID;
     if (!secret || !id || !plan.href) return { ...plan, href: undefined };
     const url = new URL(plan.href);
     url.searchParams.set("client_reference_id", reference(uid, secret));

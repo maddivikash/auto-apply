@@ -1,3 +1,4 @@
+import { getPlans } from "@/lib/plans";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
@@ -39,6 +40,8 @@ const FAQ: [string, string][] = [
   ["Is my data safe?", "Your profile, answers and resumes live in your own Lazy Apply account. You can delete any of it at any time. See the privacy page."],
 ];
 
+export const dynamic = "force-dynamic";
+
 export default function SprintPage() {
   return (
     <main className="relative min-h-screen overflow-x-clip bg-bg text-fg">
@@ -54,7 +57,7 @@ export default function SprintPage() {
           <span className="pill rise bg-accent-soft text-accent">Application Sprint · {FOUNDING_SPOTS_LEFT} founding spots</span>
           <h1 className="display rise mt-6 max-w-4xl text-[42px] sm:text-[58px] lg:text-[70px]">100 tailored applications with no expiration. <span className="serif-i">You just approve.</span></h1>
           <p className="rise-2 mx-auto mt-7 max-w-xl text-[18px] leading-relaxed text-muted">We find the roles, write a one-page resume for each from your real experience, draft the answers and submit. You check every answer before anything goes out.</p>
-          <p className="mt-5 text-sm">₹250 in India or $5 elsewhere for 100 applications. Pay once.</p>
+          <p className="mt-5 text-sm">{getPlans()[0].price} worldwide for 100 applications. Pay once. {getPlans()[0].sale}</p>
           <p className="mt-1 text-xs text-muted">₹2.50 or $0.05 per application</p>
           <a href="/discover" className="mt-3 inline-block text-sm text-accent underline">Browse all jobs and apply manually for free</a>
           <div className="rise-2 mt-9 flex flex-wrap items-center justify-center gap-3">

@@ -36,11 +36,11 @@ export function PlanOffer({ plans }: { plans: Plan[] }) {
         <span className="pill bg-go-soft text-go">{open === "trial" ? "You’ve submitted all 3 free applications" : open === "limit" ? "You’ve used all your application credits." : "Lazy Apply Pro"}</span>
         <h2 id="plan-offer-title" className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Get Pro for 100 more applications</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">Each application includes a tailored resume. Pay once and use your applications at your own pace. No expiration or subscription.</p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4">
           {plans.map((p) => (
             <div key={p.region} className="rounded-[var(--radius-ctl)] border border-line p-5">
-              <span className="text-[12.5px] text-muted">{p.region}</span>
-              <div className="mt-1 flex items-baseline gap-2.5"><span className="display text-[34px]">{p.price}</span><s className="text-[14px] text-faint">{p.regular}</s></div>
+              <span className="text-[12.5px] text-muted">{p.sale || p.region}</span>
+              <div className="mt-1 flex items-baseline gap-2.5"><span className="display text-[34px]">{p.price}</span>{p.regular && <s className="text-[14px] text-faint">{p.regular}</s>}</div>
               <span className="text-[12.5px] text-muted">100 applications · One-time payment</span>
               {p.href ? <a href={p.href} className="btn-primary mt-5 w-full">Get 100 applications</a>
                 : <a className="btn-primary mt-5 w-full" href={"mailto:hello@lazyapply.online?subject=" + encodeURIComponent("Lazy Apply Pro request " + p.price)}>Request Pro by email</a>}

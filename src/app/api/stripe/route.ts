@@ -14,7 +14,8 @@ export async function POST(request: Request) {
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const s = event.data.object;
     const uid = paymentUser(s.client_reference_id || "", secret);
-    const valid = (s.currency === "usd" && s.amount_total === 500 && s.payment_link === process.env.STRIPE_USD_LINK_ID)
+    const valid = (s.currency === "usd" && s.amount_total === 250 && s.payment_link === process.env.STRIPE_USD_SALE_LINK_ID)
+      || (s.currency === "usd" && s.amount_total === 500 && s.payment_link === process.env.STRIPE_USD_LINK_ID)
       || (s.currency === "inr" && s.amount_total === 25000 && s.payment_link === process.env.STRIPE_INR_LINK_ID);
     if (uid && valid && s.payment_link && s.mode === "payment" && s.payment_status === "paid" &&
         (s.livemode || process.env.NODE_ENV !== "production")) {
