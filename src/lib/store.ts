@@ -33,6 +33,7 @@ export function applyResumeChoice(app: Application, choice: "tailored" | "full")
 export type Application = {
   id: string;
   userId: string;
+  source?: "mcp";
   url: string;
   createdAt: string;
   updatedAt: string;

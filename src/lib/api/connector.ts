@@ -95,13 +95,14 @@ async function load(userId: string, id: string): Promise<Application> {
 
 // ---- applications -------------------------------------------------------------
 
-export async function createApplication(userId: string, url: string) {
+export async function createApplication(userId: string, url: string, source?: "mcp") {
   if (!/^https?:\/\/\S+$/i.test(url.trim())) throw new ApiError(400, "url must be an http(s) link to a job posting.");
   if (!(await getProfile(userId))) throw new ApiError(409, "This account has no profile yet. Import a resume (import_resume) or set a profile (update_profile) first.");
   const id = nanoid(10);
   const now = new Date().toISOString();
-  const app: Application = { id, userId, url: url.trim(), createdAt: now, updatedAt: now, status: "queued", questions: [] };
-  if (!(await queueApplications(userId, [app]))) throw new ApiError(402, "Application limit reached. Get Pro at https://lazyapply.online/dashboard");
+  const app: Application = { id, userId, url: url.trim(), createdAt: now, updatedAt: now, status: "queued", questions: [], ...(source === "mcp" ? { source } : {}) };
+  if (source === "mcp") await saveApplication(app);
+  else if (!(await queueApplications(userId, [app]))) throw new ApiError(402, "Application limit reached. Get Pro at https://lazyapply.online/dashboard");
   scheduleProcessing(userId, id);
   return summarize(app);
 }
@@ -172,8 +173,8 @@ export async function approve(userId: string, id: string) {
 }
 
 export async function regenerate(userId: string, id: string, notes?: string) {
-  if (await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   const app = await load(userId, id);
+  if (app.source !== "mcp" && await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   if (PROCESSING.includes(app.status)) throw new ApiError(409, `It is ${LABEL[app.status].toLowerCase()} right now; wait for it to finish.`);
   app.revisionNotes = notes?.trim() || undefined;
   app.status = "queued"; app.error = undefined; app.approvedAt = undefined;
@@ -198,8 +199,8 @@ export async function markSubmitted(userId: string, id: string, note?: string) {
  * unless `allowOpen`, so an agent never submits a half-answered form by accident.
  */
 export async function formAnswers(userId: string, id: string, allowOpen = false) {
-  if (await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   const app = await load(userId, id);
+  if (app.source !== "mcp" && await automationPaused(userId)) throw new ApiError(402, "Automation paused. Get Pro to continue.");
   if (!app.resumePdfUrl || !["ready", "approved", "filling", "filled", "submit_requested", "code_required", "failed"].includes(app.status)) throw new ApiError(409, `The resume is not ready yet (${LABEL[app.status].toLowerCase()}).`);
   const settings = withProfileFallback(Settings.parse((await getSettings(userId)) ?? {}), await getProfile(userId));
   refreshAnswers(app, settings, await getBank(userId));

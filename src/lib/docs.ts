@@ -318,7 +318,7 @@ function quota(uid: string) {
   const args = [...["applications/", "spent/", "receipts/"].flatMap(p => prefixRange(root + p)), arg(JSON.stringify(uid)), arg(JSON.stringify(uid))];
   const sql = `WITH balance AS (SELECT
     (SELECT count(*) FROM docs WHERE path >= ? AND path < ? AND
-      (json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL)) +
+      (json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL) AND coalesce(json_extract(body,'$.source'),'') != 'mcp') +
     (SELECT count(*) FROM docs WHERE path >= ? AND path < ? AND json_extract(body,'$.submitted')=1) AS used,
     coalesce((SELECT max(cast(body as integer)) FROM docs WHERE path >= ? AND path < ?), ${FREE_APPLICATIONS}) +
     10 * (SELECT count(*) FROM docs WHERE path >= 'referrals/claims/' AND path < 'referrals/claims/\uffff' AND body = ?) AS cap,
@@ -347,9 +347,9 @@ export async function applicationBalance(uid: string) {
     const [rows] = await turso([{ sql: sql + " SELECT used, cap FROM balance", args }]);
     return { used: Number(text(rows[0][0])), cap: Number(text(rows[0][1])) };
   }
-  const apps = await listDocs<{status:string; submittedAt?:string}>(root + "applications/");
+  const apps = await listDocs<{status:string; submittedAt?:string; source?:string}>(root + "applications/");
   const spent = await listDocs<{submitted?:boolean}>(root + "spent/");
-  return { used: apps.filter(a => a.status === "submitted" || a.submittedAt).length +
+  return { used: apps.filter(a => a.source !== "mcp" && (a.status === "submitted" || a.submittedAt)).length +
     spent.filter(a => a.submitted).length, cap: FREE_APPLICATIONS };
 }
 
@@ -420,11 +420,11 @@ export async function removeChargedApplication(uid:string, id:string) {
   const from = `users/${uid}/applications/${id}.json`;
   const to = `users/${uid}/spent/${id}.json`;
   if (backend() === "turso") {
-    await turso([{sql:"UPDATE docs SET path=?, body=json_object('submitted', CASE WHEN json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL THEN 1 ELSE 0 END) WHERE path=?", args:[arg(to),arg(from)]}]);
+    await turso([{sql:"UPDATE docs SET path=?, body=json_object('submitted', CASE WHEN coalesce(json_extract(body,'$.source'),'') != 'mcp' AND (json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL) THEN 1 ELSE 0 END) WHERE path=?", args:[arg(to),arg(from)]}]);
   } else if (backend() === "fs" && existsSync(join(LOCAL_DIR,from))) {
     mkdirSync(dirname(join(LOCAL_DIR,to)),{recursive:true});
     const app = JSON.parse(readFileSync(join(LOCAL_DIR,from),"utf8"));
     renameSync(join(LOCAL_DIR,from),join(LOCAL_DIR,to));
-    writeFileSync(join(LOCAL_DIR,to),JSON.stringify({submitted:app.status === "submitted" || !!app.submittedAt}));
+    writeFileSync(join(LOCAL_DIR,to),JSON.stringify({submitted:app.source !== "mcp" && (app.status === "submitted" || !!app.submittedAt)}));
   } else await delDoc(from);
 }
