@@ -126,7 +126,7 @@ export default async function Landing() {
         <h2 className="display mt-3 text-[32px] sm:text-[42px]">Start free. Pay once when you need more.</h2>
         <p className="mt-4 max-w-2xl text-[15px] text-muted">Browse jobs and apply manually for free. Your first {FREE_APPLICATIONS} submitted applications through Lazy Apply are free. After that, get 100 more applications with a one-time payment. No subscription or expiration.</p>
         <div className="mt-6 grid gap-3">{getPlans().map((plan) => <div key={plan.region} className="rounded-[16px] border border-line p-5"><div className="text-sm text-muted">{plan.sale || plan.region}</div><div className="mt-2 text-[28px] font-medium">{plan.price} {plan.regular && <s className="text-base text-muted">{plan.regular}</s>}</div><p className="mt-1 text-sm text-muted">100 additional applications · one-time payment</p></div>)}</div>
-        <p className="mt-4 text-[13px] text-muted">Refer a friend: get 10 extra free application credits when a new user signs up and verifies their email. MCP uses the same application allowance. A separate subscription or usage charges may apply with your AI assistant provider.</p>
+        <p className="mt-4 text-[13px] text-muted">Refer a friend: get 10 extra free application credits when a new user signs up and verifies their email.</p>
       </section>
 
       {/* CTA */}
