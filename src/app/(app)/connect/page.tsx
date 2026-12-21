@@ -14,12 +14,17 @@ export default async function ConnectPage() {
   const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
   return (
     <div className="space-y-8">
-      <PageHeader title="Connect" description="Let your AI agent apply for you. Muse, Claude, ChatGPT or anything that speaks MCP can prepare applications, ask you the open questions, fill the form in its own browser and tell this app when it submitted." />
+      <PageHeader title="Connect" description="Let your AI agent apply for you. Claude, Codex, Muse, ChatGPT or any compatible MCP client can prepare applications, ask you the open questions, fill the form in its own browser and tell this app when it submitted." />
       <section className="panel grid gap-6 p-5 md:grid-cols-[200px_1fr] md:p-6">
         <div><h2 className="text-[15px] font-semibold">MCP server</h2><p className="mt-1 text-[12.5px] leading-relaxed text-muted">Add this URL in your agent. It signs you in with your account here; no key to paste.</p></div>
         <div className="space-y-3">
           <CopyField value={`${appUrl}/mcp`} label="MCP URL" />
-          <p className="text-[13px] text-muted">In Muse: Settings, Connectors, Custom connector, then paste the URL. In Claude: Settings, Connectors, Add custom connector. The first call opens a sign-in page for this app.</p>
+          <div className="space-y-2 text-[13px] text-muted">
+            <p><strong className="text-fg">Claude:</strong> Open Connectors, choose Add → Custom → Web, then enter the MCP URL.</p>
+            <p><strong className="text-fg">Codex:</strong> Run <code className="kbd break-all">codex mcp add lazy-apply --url {appUrl}/mcp</code>, then <code className="kbd">codex mcp login lazy-apply</code>.</p>
+            <p><strong className="text-fg">Muse:</strong> Open Settings → Connectors → Custom connector, then enter the MCP URL.</p>
+            <p>Follow your assistant’s sign-in prompts to connect your Lazy Apply account.</p>
+          </div>
         </div>
       </section>
       <section className="panel grid gap-6 p-5 md:grid-cols-[200px_1fr] md:p-6">
