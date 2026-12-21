@@ -19,6 +19,18 @@ const ab = (t: string, n?: string): Company => ({ board: "ashby", token: t, name
 const lv = (t: string, n?: string): Company => ({ board: "lever", token: t, name: n || pretty(t) });
 const pretty = (t: string) => t.replace(/[-_.]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAi\b/g, "AI");
 
+// Public boards verified to have live listings, including employers with UAE and international roles.
+const REGIONAL_BOARDS: Company[] = [
+  ab("Easygenerator", "Easygenerator"), ab("leantech", "Lean Technologies"), ab("ziina", "Ziina"),
+  ab("paradox", "Paradox"), ab("kraken.com", "Kraken"), ab("airwallex", "Airwallex"),
+  ab("moneybox", "Moneybox"), ab("clearbank", "ClearBank"), ab("velocity", "Velocity"), ab("taktile", "Taktile"),
+  ab("wealthsimple", "Wealthsimple"), ab("xero", "Xero"), ab("1password", "1Password"), ab("alan", "Alan"),
+  ab("plaid", "Plaid"), ab("jobber", "Jobber"), ab("qonto", "Qonto"), ab("nylas", "Nylas"),
+  gh("geotab", "Geotab"), gh("decimainternational", "Decima International"), gh("careem", "Careem"),
+  gh("deliveroo", "Deliveroo"), gh("sumup", "SumUp"), gh("wise", "Wise"), gh("adyen", "Adyen"),
+  gh("globalizationpartners", "G-P"), gh("stripe", "Stripe")
+];
+
 export const CATALOG: Company[] = [
   ...["6sense", "affirm", "agoda", "airbnb", "airtable", "amplitude", "asana", "bloomreach", "braze", "brex", "calendly", "carta", "chime", "cloudflare", "coherehealth", "coinbase", "databricks", "datadog", "discord", "dropbox", "duolingo", "elastic", "epicgames", "faire", "figma", "flexport", "gitlab", "gleanwork", "gomotive", "gusto", "instacart", "intercom", "lucidmotors", "lyft", "mixpanel", "mongodb", "neo4j", "nuro", "okta", "opswat", "pinterest", "pubmatic", "reddit", "robinhood", "roblox", "roku", "samsara", "scaleai", "sezzle", "smartsheet", "spacex", "squarespace", "toast", "togetherai", "truveta", "twilio", "waymo", "webflow", "zenoti", "zetaglobal"].map((t) => gh(t)),
   gh("gleanwork", "Glean"), gh("togetherai", "Together AI"), gh("scaleai", "Scale AI"), gh("epicgames", "Epic Games"), gh("lucidmotors", "Lucid Motors"), gh("gomotive", "Motive"),
@@ -26,7 +38,7 @@ export const CATALOG: Company[] = [
   ab("Wisdom-AI", "Wisdom AI"), ab("openai", "OpenAI"), ab("elevenlabs", "ElevenLabs"), ab("posthog", "PostHog"), ab("livekit", "LiveKit"), ab("runpod", "RunPod"), ab("sema4.ai", "Sema4.ai"), ab("spector-ai", "Spector AI"), ab("prosper-ai", "Prosper AI"), ab("titan-ai", "Titan AI"), ab("reflectionai", "Reflection AI"), ab("friendliai", "FriendliAI"),
   ...["binance", "brillio-2", "cred", "cyara", "levelai", "meesho", "neuron7", "palantir", "smart-working-solutions", "spotify"].map((t) => lv(t)),
   lv("brillio-2", "Brillio"), lv("levelai", "Level AI"), lv("neuron7", "Neuron7")
-].concat([gh("gitlab", "GitLab"), gh("mongodb", "MongoDB"), gh("spacex", "SpaceX"), gh("6sense", "6sense"), ab("elevenlabs", "ElevenLabs")])
+].concat([gh("gitlab", "GitLab"), gh("mongodb", "MongoDB"), gh("spacex", "SpaceX"), gh("6sense", "6sense"), ab("elevenlabs", "ElevenLabs")], REGIONAL_BOARDS)
   // Later entries with a proper display name win over the auto-prettified duplicate.
   .reduce<Company[]>((acc, c) => { const j = acc.findIndex((x) => x.board === c.board && x.token.toLowerCase() === c.token.toLowerCase()); if (j >= 0) acc[j] = c; else acc.push(c); return acc; }, []);
 
@@ -72,8 +84,8 @@ async function fetchBoard(c: Company): Promise<Listing[]> {
     return (d.jobs || []).map((j) => ({ ...base, id: String(j.id), title: j.title, location: j.location?.name || "", remote: /remote/i.test(j.location?.name || ""), url: j.absolute_url, skills: descriptionSkills(stripHtml(j.content || ""), c.name), postedAt: j.first_published || j.updated_at }));
   }
   if (c.board === "ashby") {
-    const d = (await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${c.token}`)) as { jobs?: { id: string; title: string; location?: string; isRemote?: boolean; jobUrl: string; descriptionPlain?: string; publishedAt?: string }[] };
-    return (d.jobs || []).map((j) => ({ ...base, id: j.id, title: j.title, location: j.location || "", remote: !!j.isRemote || /remote/i.test(j.location || ""), url: j.jobUrl, skills: descriptionSkills(j.descriptionPlain || "", c.name), postedAt: j.publishedAt }));
+    const d = (await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${c.token}`)) as { jobs?: { id: string; title: string; location?: string; secondaryLocations?: { location?: string }[]; isRemote?: boolean; jobUrl: string; descriptionPlain?: string; publishedAt?: string }[] };
+    return (d.jobs || []).map((j) => { const location = [...new Set([j.location, ...(j.secondaryLocations || []).map((l) => l.location)].filter((v): v is string => !!v))].join("; "); return { ...base, id: j.id, title: j.title, location, remote: !!j.isRemote || /remote/i.test(location), url: j.jobUrl, skills: descriptionSkills(j.descriptionPlain || "", c.name), postedAt: j.publishedAt }; });
   }
   const d = (await fetchJson(`https://api.lever.co/v0/postings/${c.token}?mode=json`)) as { id: string; text: string; categories?: { location?: string; allLocations?: string[] }; hostedUrl: string; descriptionPlain?: string; lists?: {content:string}[]; createdAt?: number; workplaceType?: string }[];
   return (Array.isArray(d) ? d : []).map((j) => ({ ...base, id: j.id, title: j.text, location: j.categories?.location || j.categories?.allLocations?.join(", ") || "", remote: j.workplaceType === "remote" || /remote/i.test(j.categories?.location || ""), url: j.hostedUrl, skills: descriptionSkills([j.descriptionPlain, ...(j.lists || []).map(l => stripHtml(l.content || ""))].join("\n"), c.name), postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined }));
@@ -147,8 +159,10 @@ async function catalogListings(force: boolean): Promise<Listing[]> {
 
 /** Every open role across the catalog plus the companies this user added. */
 export async function allListings(companies: Company[], force = false): Promise<Listing[]> {
-  const extra = companies.filter((m) => !CATALOG.some((c) => c.board === m.board && c.token.toLowerCase() === m.token.toLowerCase()));
-  const [catalog, mine] = await Promise.all([catalogListings(force), fanOut(extra, force, !force)]);
+  const catalog = await catalogListings(force);
+  const present = new Set(catalog.map((l) => `${l.board}/${l.token.toLowerCase()}`));
+  const extra = companies.filter((m) => !present.has(`${m.board}/${m.token.toLowerCase()}`) && (REGIONAL_BOARDS.some((c) => c.board === m.board && c.token.toLowerCase() === m.token.toLowerCase()) || !CATALOG.some((c) => c.board === m.board && c.token.toLowerCase() === m.token.toLowerCase())));
+  const mine = await fanOut(extra, force, !force);
   return [...catalog, ...mine];
 }
 
@@ -206,8 +220,9 @@ export function rankListings(listings: Listing[], opts: SearchOptions) {
     const inIndia = INDIA.test(l.location); const isRemote = l.remote;
     if (opts.searchCountry) {
       const place = l.location.trim().toLowerCase();
-      const target = opts.searchCountry.toLowerCase();
-      const local = place.split(/[,;|/()]+|\s+[-–]\s+/).some(part => part.trim() === target) ||
+      const target = (singleJobCountry(opts.searchCountry) || countryOf(opts.searchCountry) || opts.searchCountry).toLowerCase();
+      const pieces = /\bLondon,\s*ON\b/i.test(l.location) ? [] : l.location.split(/[;,|/]+/);
+      const local = pieces.some(part => part.trim().toLowerCase() === target || (singleJobCountry(part) || countryOf(part))?.toLowerCase() === target) ||
         (opts.strictCountry ? singleJobCountry(l.location) : countryOf(l.location))?.toLowerCase() === target || (target === "united states" && place === "us");
       const worldwide = !opts.strictCountry && isRemote && /^(remote|global|worldwide|anywhere|remote [-–·] worldwide|remote \(worldwide\))$/.test(place);
       if (!local && !worldwide) return null;

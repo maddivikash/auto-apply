@@ -10,6 +10,7 @@ import { ScoreRing } from "@/components/score-ring";
 import { HowItWorks, RewriteDemo } from "@/components/landing-interactive";
 import { AutoApplyDemo } from "@/components/auto-apply-demo";
 import { TemplateCarousel } from "@/components/template-carousel";
+import { FREE_APPLICATIONS, PLANS } from "@/lib/plans";
 
 /** Screen recordings of the real app in test mode, with a fictional applicant. Made by scripts/record-how.mts. */
 const HOW = [
@@ -29,6 +30,7 @@ export default async function Landing() {
           <a href="#how" className="hover:text-fg">How it works</a>
           <a href="#toolkit" className="hover:text-fg">Features</a>
           <a href="#templates" className="hover:text-fg">Templates</a>
+          <a href="#pricing" className="hover:text-fg">Pricing</a>
           <Link href="/sprint" className="hover:text-fg">Done for you</Link>
         </nav>
         <nav className="flex items-center gap-2"><Link prefetch={true} href="/sign-in" className="btn-quiet">Sign in</Link><Link prefetch={true} href="/sign-up" className="btn-ink">Start free</Link></nav>
@@ -39,8 +41,9 @@ export default async function Landing() {
         <div className="hero-grad navy relative mx-auto grid max-w-[1900px] grid-cols-1 items-center gap-12 overflow-hidden rounded-[24px] px-5 py-14 sm:px-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:py-20 xl:px-20">
           <div className="rise min-w-0 max-w-xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-line-strong px-3 py-1.5 text-[13px] text-muted"><span className="h-1.5 w-1.5 rounded-full bg-accent pulse-soft" />Auto-apply for Greenhouse, Lever and Ashby</span>
-            <h1 className="display mt-6 text-[42px] sm:text-[56px] xl:text-[64px]">Paste a job link.<br />We do the <span className="serif-i text-accent">applying.</span></h1>
-            <p className="mt-6 text-[17.5px] leading-relaxed text-muted">Lazy Apply converts your resume into one tailored for that exact role, fills the application form from answers you gave once, and submits when checks pass. You can choose Review first.</p>
+            <h1 className="display mt-6 text-[42px] sm:text-[56px] xl:text-[64px]">Apply for jobs with <span className="serif-i text-accent">your AI assistant.</span></h1>
+            <p className="mt-6 text-[17.5px] leading-relaxed text-muted">Connect your existing compatible AI assistant through MCP or use Lazy Apply directly. Tailor your resume, reuse your answers and fill applications from Greenhouse, Lever and Ashby. Choose auto apply or review first.</p>
+            <p className="mt-3 text-[13.5px] text-muted">Start with {FREE_APPLICATIONS} free applications. Your AI provider&apos;s subscription or usage charges may apply separately.</p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link prefetch={true} href="/sign-up" className="btn-primary btn-lg">Start auto-applying</Link>
               <Link href="#how" className="btn-lg inline-flex items-center px-3 text-[15px] text-muted hover:text-fg">Watch it work →</Link>
@@ -69,7 +72,7 @@ export default async function Landing() {
         <div className="lilac-grad mx-auto max-w-[1900px] rounded-[22px] px-6 py-16">
           <div className="mx-auto max-w-[1040px]">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-              <h2 className="display max-w-md text-[36px] sm:text-[44px]">Less typing. <span className="serif-i">More interviews.</span></h2>
+              <h2 className="display max-w-md text-[36px] sm:text-[44px]">Spend less time <span className="serif-i">retyping.</span></h2>
               <p className="max-w-xs text-[14px] text-muted">Roles come straight from each company&apos;s own job board, refreshed every six hours.</p>
             </div>
             <ul className="mt-10 grid border-t border-fg/70 sm:grid-cols-3">
@@ -116,6 +119,14 @@ export default async function Landing() {
         <h2 className="display text-[30px] sm:text-[38px]">Every resume comes out <span className="serif-i">in your layout.</span></h2>
         <p className="mx-auto mt-2 max-w-lg text-[14.5px] text-muted">Pick one of seven ATS-safe templates once. Each tailored resume is rendered in it, and any single one can switch in a click.</p>
         <div className="mt-8"><TemplateCarousel pages={TEMPLATES.map((t) => ({ id: t.id, name: t.name, tier: t.tier, blurb: t.blurb, html: resumeHtml(SHOWCASE, SAMPLE_PROFILE, 1, t.id) }))} /></div>
+      </section>
+
+      <section id="pricing" className="mx-auto max-w-[1240px] px-6 py-16">
+        <div className="eyebrow">Pricing</div>
+        <h2 className="display mt-3 text-[32px] sm:text-[42px]">Start free. Pay once when you need more.</h2>
+        <p className="mt-4 max-w-2xl text-[15px] text-muted">Browse jobs and apply manually for free. Your first {FREE_APPLICATIONS} submitted applications through Lazy Apply are free. After that, get 100 more applications with a one-time payment. No subscription or expiration.</p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">{PLANS.map((plan) => <div key={plan.region} className="rounded-[16px] border border-line p-5"><div className="text-sm text-muted">{plan.region}</div><div className="mt-2 text-[28px] font-medium">{plan.price}</div><p className="mt-1 text-sm text-muted">100 additional applications · one-time payment</p></div>)}</div>
+        <p className="mt-4 text-[13px] text-muted">MCP uses the same application allowance. A separate subscription or usage charges may apply with your AI assistant provider.</p>
       </section>
 
       {/* CTA */}

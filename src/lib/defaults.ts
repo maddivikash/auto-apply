@@ -26,7 +26,7 @@ const COUNTRY_HINTS: [RegExp, string][] = [
   [/\b(united kingdom|uk|london|manchester|edinburgh)\b/i, "United Kingdom"],
   [/\b(ireland|dublin)\b/i, "Ireland"], [/\b(netherlands|amsterdam)\b/i, "Netherlands"], [/\b(germany|berlin|munich)\b/i, "Germany"],
   [/\b(france|paris)\b/i, "France"], [/\b(canada|toronto|vancouver|montreal)\b/i, "Canada"], [/\b(singapore)\b/i, "Singapore"],
-  [/\b(australia|sydney|melbourne)\b/i, "Australia"], [/\b(uae|dubai|abu dhabi)\b/i, "United Arab Emirates"], [/\b(japan|tokyo)\b/i, "Japan"],
+  [/\b(australia|sydney|melbourne)\b/i, "Australia"], [/\b(united arab emirates|u\.?a\.?e\.?|dubai|abu dhabi|sharjah|ajman|ras al khaimah)\b/i, "United Arab Emirates"], [/\b(japan|tokyo)\b/i, "Japan"],
   [/\b(chile|santiago)\b/i, "Chile"], [/\b(pakistan|karachi|lahore|islamabad)\b/i, "Pakistan"], [/\b(vietnam|viet nam|ho chi minh|hanoi)\b/i, "Vietnam"],
   [/\b(philippines|manila|cebu)\b/i, "Philippines"], [/\b(brazil|brasil|são paulo|sao paulo|rio de janeiro)\b/i, "Brazil"], [/\b(mexico|méxico|mexico city|guadalajara|monterrey)\b/i, "Mexico"],
   [/\b(spain|madrid|barcelona)\b/i, "Spain"], [/\b(italy|milan|rome)\b/i, "Italy"], [/\b(poland|warsaw|krakow|kraków|wrocław|wroclaw)\b/i, "Poland"], [/\b(portugal|lisbon|porto)\b/i, "Portugal"],

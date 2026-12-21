@@ -42,13 +42,13 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const needsCountry = !country && !sp.location;
   const defaultLocation = country;
   const location = sp.location ?? defaultLocation;
-  // Anything different from what a fresh visit shows: no words, the selected country, all fields and boards, 30 days, best match.
+  // By default show all currently open jobs, including those without a posting date.
   const defaultQ = "";
-  const filtered = !!field || q !== defaultQ || location !== defaultLocation || (sp.posted ?? "30") !== "30" || sp.sort === "newest" || !!sp.board;
+  const filtered = !!field || q !== defaultQ || location !== defaultLocation || (sp.posted ?? "all") !== "all" || sp.sort === "newest" || !!sp.board;
   const boards = (sp.board || "").split(",").filter((b): b is Board => BOARDS.includes(b as Board));
   const listings = await allListings(companies);
-  // Posted within: last 30 days unless chosen otherwise. Roles without a date only show under "Any time".
-  const posted = (["7", "30", "90", "all"] as const).find((x) => x === sp.posted) ?? "30";
+  // Date filtering is opt-in, since a board can have open jobs with older or missing dates.
+  const posted = (["7", "30", "90", "all"] as const).find((x) => x === sp.posted) ?? "all";
   const sort = sp.sort === "newest" ? "newest" : "match";
   const recent = recentListings(listings, posted);
   const countryFilter = location.replace(/,\s*remote$/i, "").trim();
