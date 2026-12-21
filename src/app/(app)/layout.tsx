@@ -14,7 +14,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
-import { Bell, CheckCircle2, LayoutList, LayoutTemplate, ListChecks, Plug, Search, UserRound } from "lucide-react";
+import { Bell, CheckCircle2, Gift, LayoutList, LayoutTemplate, ListChecks, Plug, Search, UserRound } from "lucide-react";
 import { userId } from "@/lib/auth";
 import { getProfile, getSettings, listNotifications } from "@/lib/store";
 
@@ -68,13 +68,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLink href="/answers" icon={<ListChecks size={16} />}>Answers</NavLink>
           <RunnerNavLink />
           <NavLink href="/connect" icon={<Plug size={16} />}>Connect</NavLink>
+          <NavLink href="/refer" icon={<Gift size={16} />}>Refer a friend</NavLink>
         </nav>
         <div className="mt-auto flex items-center gap-3 rounded-[var(--radius-ctl)] px-2 py-2 text-[13px] text-muted">{account}<span>Account</span></div>
       </aside>
       <div className="relative min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex flex-wrap gap-2 items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
           {brand}
-          <nav className="flex items-center gap-4 text-[13px]"><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/answers" className="text-muted">Answers</Link>{account}</nav>
+          <nav className="flex items-center gap-4 text-[13px]"><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/answers" className="text-muted">Answers</Link><Link href="/refer" className="text-muted">Refer</Link>{account}</nav>
         </header>
         <Suspense fallback={null}><ResumeBanner uid={uid} /></Suspense>
         <main className="relative mx-auto max-w-[1280px] px-5 py-8 md:px-8 md:py-10">{children}</main>
