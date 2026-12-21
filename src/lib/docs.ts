@@ -344,13 +344,13 @@ export async function grantReferral(referrer: string, referred: string) {
 export async function applicationBalance(uid: string) {
   const { root, args, sql } = quota(uid);
   if (backend() === "turso") {
-    const [rows] = await turso([{ sql: sql + " SELECT used, cap FROM balance", args }]);
-    return { used: Number(text(rows[0][0])), cap: Number(text(rows[0][1])) };
+    const [rows] = await turso([{ sql: sql + " SELECT used, cap, bonus FROM balance", args }]);
+    return { used: Number(text(rows[0][0])), cap: Number(text(rows[0][1])), referralCredits: Number(text(rows[0][2])) };
   }
   const apps = await listDocs<{status:string; submittedAt?:string; source?:string}>(root + "applications/");
   const spent = await listDocs<{submitted?:boolean}>(root + "spent/");
   return { used: apps.filter(a => a.source !== "mcp" && (a.status === "submitted" || a.submittedAt)).length +
-    spent.filter(a => a.submitted).length, cap: FREE_APPLICATIONS };
+    spent.filter(a => a.submitted).length, cap: FREE_APPLICATIONS, referralCredits: 0 };
 }
 
 export async function automationPaused(uid: string) {

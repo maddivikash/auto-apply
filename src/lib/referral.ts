@@ -24,3 +24,8 @@ export function parseReferralCookie(cookie: string, now = Date.now()) {
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual) || !referrer || !Number.isSafeInteger(visited) || visited > now || now - visited > 30 * 86400000) return null;
   return { referrer, visited };
 }
+
+/** Only a newly created, verified account can earn a referral reward. */
+export function eligibleReferral(referrer: string, visited: number, user: { id: string; createdAt: number; verified: boolean }) {
+  return user.id !== referrer && user.verified && user.createdAt >= visited - 5000;
+}

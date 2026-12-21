@@ -1,9 +1,10 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { parseReferralCookie } from "@/lib/referral";
+import { eligibleReferral, parseReferralCookie } from "@/lib/referral";
 import { grantReferral } from "@/lib/docs";
 import { cookies } from "next/headers";
 import { SubmissionMode } from "@/components/submission-mode";
-import { hasPro } from "@/lib/docs";
+import { applicationBalance } from "@/lib/docs";
+import { FREE_APPLICATIONS } from "@/lib/plans";
 import { accountPlans } from "@/lib/billing";
 import { ResumeWelcome } from "@/components/resume-welcome";
 import { RunnerPrompt } from "@/components/runner-prompt";
@@ -35,8 +36,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (referral && referral.referrer !== uid) {
     try {
       const user = await currentUser();
-      if (user && user.createdAt >= referral.visited - 5000 && user.emailAddresses.some(e => e.verification?.status === "verified")) {
-        after(() => grantReferral(referral.referrer, uid).catch(e => console.error("referral claim failed", e)));
+      if (user && eligibleReferral(referral.referrer, referral.visited, { id: uid, createdAt: user.createdAt, verified: user.emailAddresses.some(e => e.verification?.status === "verified") })) {
+        await grantReferral(referral.referrer, uid);
       }
     } catch (e) { console.error("referral verification failed", e); }
   }
@@ -44,7 +45,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   after(() => scrubSamplePhone(uid).catch((e) => console.error("phone scrub failed", e)));
   const preview = process.env.NODE_ENV !== "production" && !!process.env.DEV_FAKE_USER;
   const account = preview ? <span className="h-7 w-7 rounded-full bg-surface-2" /> : <UserButton appearance={{ elements: { avatarBox: "h-7 w-7" } }} />;
-  const pro = await hasPro(uid);
+  const balance = await applicationBalance(uid);
+  const remaining = Math.max(0, balance.cap - balance.used);
+  const pro = balance.cap > FREE_APPLICATIONS && remaining > 0;
   const brand = <div className="flex items-center gap-2">
     <Link href="/dashboard"><Brand /></Link>
     <PlanBadge pro={pro} />
@@ -70,12 +73,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLink href="/connect" icon={<Plug size={16} />}>Connect</NavLink>
           <NavLink href="/refer" icon={<Gift size={16} />}>Refer a friend</NavLink>
         </nav>
-        <div className="mt-auto flex items-center gap-3 rounded-[var(--radius-ctl)] px-2 py-2 text-[13px] text-muted">{account}<span>Account</span></div>
+        <div className="mt-auto px-2 pb-3 text-[12px] text-muted"><span className="font-semibold text-fg">{remaining}</span> applications left <span className="text-faint">· {balance.used} used</span></div>
+        <div className="flex items-center gap-3 rounded-[var(--radius-ctl)] px-2 py-2 text-[13px] text-muted">{account}<span>Account</span></div>
       </aside>
       <div className="relative min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex flex-wrap gap-2 items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
           {brand}
-          <nav className="flex items-center gap-4 text-[13px]"><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/answers" className="text-muted">Answers</Link><Link href="/refer" className="text-muted">Refer</Link>{account}</nav>
+          <nav className="flex flex-wrap items-center gap-4 text-[13px]"><span className="text-muted">{remaining} left</span><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/answers" className="text-muted">Answers</Link><Link href="/refer" className="text-muted">Refer</Link>{account}</nav>
         </header>
         <Suspense fallback={null}><ResumeBanner uid={uid} /></Suspense>
         <main className="relative mx-auto max-w-[1280px] px-5 py-8 md:px-8 md:py-10">{children}</main>
