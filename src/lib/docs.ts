@@ -315,12 +315,14 @@ import { renameSync } from "node:fs";
 // so an existing user always gets all 100 applications from their first purchase.
 function quota(uid: string) {
   const root = `users/${uid}/`;
-  const args = ["applications/", "spent/", "receipts/"].flatMap(p => prefixRange(root + p));
+  const args = [...["applications/", "spent/", "receipts/"].flatMap(p => prefixRange(root + p)), arg(JSON.stringify(uid)), arg(JSON.stringify(uid))];
   const sql = `WITH balance AS (SELECT
     (SELECT count(*) FROM docs WHERE path >= ? AND path < ? AND
       (json_extract(body,'$.status')='submitted' OR json_extract(body,'$.submittedAt') IS NOT NULL)) +
     (SELECT count(*) FROM docs WHERE path >= ? AND path < ? AND json_extract(body,'$.submitted')=1) AS used,
-    coalesce((SELECT max(cast(body as integer)) FROM docs WHERE path >= ? AND path < ?), ${FREE_APPLICATIONS}) AS cap)`;
+    coalesce((SELECT max(cast(body as integer)) FROM docs WHERE path >= ? AND path < ?), ${FREE_APPLICATIONS}) +
+    10 * (SELECT count(*) FROM docs WHERE path >= 'referrals/claims/' AND path < 'referrals/claims/\uffff' AND body = ?) AS cap,
+    10 * (SELECT count(*) FROM docs WHERE path >= 'referrals/claims/' AND path < 'referrals/claims/\uffff' AND body = ?) AS bonus)`;
   return { root, args, sql };
 }
 
@@ -328,8 +330,15 @@ export async function grantPurchase(uid: string, session: string) {
   if (backend() !== "turso") throw new Error("Payments require Turso");
   const { root, args, sql } = quota(uid);
   await turso([{ sql: sql + ` INSERT OR IGNORE INTO docs(path,body,updated_at)
-    SELECT ?, cast(max(used, cap) + 100 as text), datetime('now') FROM balance`,
+    SELECT ?, cast(max(used, cap) + 100 - bonus as text), datetime('now') FROM balance`,
     args: [...args, arg(root + "receipts/" + session)] }]);
+}
+
+/** One durable claim per new account; the primary key makes simultaneous redemption idempotent. */
+export async function grantReferral(referrer: string, referred: string) {
+  if (backend() !== "turso") throw new Error("Referrals require Turso");
+  if (referrer === referred || !/^[\w-]+$/.test(referrer) || !/^[\w-]+$/.test(referred)) return;
+  await turso([{ sql: "INSERT OR IGNORE INTO docs(path,body,updated_at) VALUES (?, ?, datetime('now'))", args: [arg("referrals/claims/" + referred), arg(JSON.stringify(referrer))] }]);
 }
 
 export async function applicationBalance(uid: string) {

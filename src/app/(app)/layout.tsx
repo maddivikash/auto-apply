@@ -1,3 +1,6 @@
+import { currentUser } from "@clerk/nextjs/server";
+import { parseReferralCookie } from "@/lib/referral";
+import { grantReferral } from "@/lib/docs";
 import { cookies } from "next/headers";
 import { SubmissionMode } from "@/components/submission-mode";
 import { hasPro } from "@/lib/docs";
@@ -28,6 +31,15 @@ import { scrubSamplePhone } from "@/lib/scrub-sample-phone";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const uid = await userId();
   if (!uid) redirect("/sign-in");
+  const referral = parseReferralCookie((await cookies()).get("lazyapply_referral")?.value || "");
+  if (referral && referral.referrer !== uid) {
+    try {
+      const user = await currentUser();
+      if (user && user.createdAt >= referral.visited - 5000 && user.emailAddresses.some(e => e.verification?.status === "verified")) {
+        after(() => grantReferral(referral.referrer, uid).catch(e => console.error("referral claim failed", e)));
+      }
+    } catch (e) { console.error("referral verification failed", e); }
+  }
   // Removes the old sample number from the account if it is still there; runs after the response, once.
   after(() => scrubSamplePhone(uid).catch((e) => console.error("phone scrub failed", e)));
   const preview = process.env.NODE_ENV !== "production" && !!process.env.DEV_FAKE_USER;

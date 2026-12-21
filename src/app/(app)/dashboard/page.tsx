@@ -1,3 +1,5 @@
+import { inviteCode } from "@/lib/referral";
+import { ReferralLink } from "@/components/referral-link";
 import { applicationBalance } from "@/lib/docs";
 import { PausedUpgrade } from "@/components/plan-offer";
 import { ApplicationFallback } from "@/components/application-fallback";
@@ -28,12 +30,15 @@ export const maxDuration = 300;
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const uid = await requireUserId();
   const { error } = await searchParams;
+  const code = inviteCode(uid);
+  const referral = code ? <ReferralLink url={`https://lazyapply.online/invite/${code}`} /> : null;
   const [apps, profile, settings, bank, balance] = await Promise.all([listApplications(uid), getProfile(uid), getSettings(uid), getBank(uid), applicationBalance(uid)]);
   const paused = balance.used >= balance.cap;
   // A new account (or one whose profile was removed) sees the first step here, instead of being bounced to Profile.
   if (!profile && apps.length === 0) return (
     <div className="space-y-8">
       <PageHeader title="Applications" description="Upload your resume to find matching jobs and start your first application." />
+      {referral}
       <EmptyState icon={<Upload size={26} />} title="Start with your resume"
         body="Upload the resume you already have. It becomes your profile: every tailored resume and every form answer is written only from it. Then paste a job link here, or search for jobs."
         primary={{ href: "/profile?welcome=1#import", label: "Upload your resume" }} secondary={{ href: "/discover", label: "Browse roles first" }} />
@@ -61,6 +66,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ];
   return (
     <div className="space-y-8">
+      {referral}
       {fallback.length > 0 && <ApplicationFallback postings={fallback} />}
       <AutoRefresh seconds={!paused && (s.inProgress || s.awaitingSubmit) ? 5 : 20} />
       <PageHeader title="Applications" description={apps.length ? "Track your applications and answer any remaining questions." : "Choose a job matched to your resume or paste a posting below."} />
