@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 /**
  * JSON document store behind the app's state (applications, profile, settings, notifications, runner tokens).
  *
@@ -290,6 +291,7 @@ export async function eraseAccountData(uid: string, verifiedEmails: string[]) {
     if (emails.has(entry.fields.email?.trim().toLowerCase() || "")) await delDoc(entry.path);
   }
   if (backend() === "turso") {
+    await turso([referralTable, { sql: "DELETE FROM referral_codes WHERE uid = ?", args: [arg(uid)] }]);
     await turso(["files", "docs"].map(table => ({
       sql: `DELETE FROM ${table} WHERE path >= ? AND path < ?`, args: prefixRange(prefix)
     })));
@@ -332,6 +334,27 @@ export async function grantPurchase(uid: string, session: string) {
   await turso([{ sql: sql + ` INSERT OR IGNORE INTO docs(path,body,updated_at)
     SELECT ?, cast(max(used, cap) + 100 - bonus as text), datetime('now') FROM balance`,
     args: [...args, arg(root + "receipts/" + session)] }]);
+}
+
+const referralTable = { sql: "CREATE TABLE IF NOT EXISTS referral_codes (uid TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE)" };
+
+export async function shortReferralCode(uid: string): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const candidate = String(randomInt(100000000)).padStart(8, "0");
+    const [, , rows] = await turso([
+      referralTable,
+      { sql: "INSERT OR IGNORE INTO referral_codes(uid, code) VALUES (?, ?)", args: [arg(uid), arg(candidate)] },
+      { sql: "SELECT code FROM referral_codes WHERE uid = ?", args: [arg(uid)] },
+    ]);
+    if (rows.length) return text(rows[0][0]);
+  }
+  throw new Error("Could not allocate a referral code");
+}
+
+export async function referralOwner(code: string): Promise<string | null> {
+  if (backend() !== "turso") return null;
+  const [, rows] = await turso([referralTable, { sql: "SELECT uid FROM referral_codes WHERE code = ?", args: [arg(code)] }]);
+  return rows.length ? text(rows[0][0]) : null;
 }
 
 /** One durable claim per new account; the primary key makes simultaneous redemption idempotent. */

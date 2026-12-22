@@ -1,13 +1,15 @@
 import { ReferralLink } from "@/components/referral-link";
 import { PageHeader } from "@/components/page-header";
 import { requireUserId } from "@/lib/auth";
-import { applicationBalance } from "@/lib/docs";
+import { applicationBalance, shortReferralCode, backend } from "@/lib/docs";
 import { inviteCode } from "@/lib/referral";
 
 export default async function ReferPage() {
   const uid = await requireUserId();
-  const code = inviteCode(uid);
-  const balance = await applicationBalance(uid);
+  const [code, balance] = await Promise.all([
+    backend() === "turso" ? shortReferralCode(uid) : inviteCode(uid),
+    applicationBalance(uid),
+  ]);
   const remaining = Math.max(0, balance.cap - balance.used);
   return <div className="space-y-6">
     <PageHeader title="Refer a friend" description="Share Lazy Apply and earn 10 additional applications for every eligible signup." />
