@@ -4,7 +4,7 @@
  */
 import { clerkClient } from "@clerk/nextjs/server";
 import { cache } from "react";
-import { scanDocs } from "./docs";
+import { getDoc, scanDocs } from "./docs";
 import { userEmail, userId } from "./auth";
 
 /** The owner's accounts. ADMIN_EMAILS in the environment adds to this list; it never needs to be set for these. */
@@ -129,14 +129,18 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
   const fromKey = iso(from);
   const prevKey = iso(prevFrom);
 
-  const [clerkUsers, docs, sprint] = await Promise.all([
+  const [clerkUsers, docs, sprint, excludedIds] = await Promise.all([
     allClerkUsers().catch((e) => {
       console.error("clerk users", e);
       return null;
     }),
     scanDocs("users/", ["status", "createdAt", "submittedAt", "at", "error", "url", "job.title", "job.company", "title", "body", "email", "notifyEmail"]),
-    scanDocs("sprint-requests/", ["createdAt", "name", "email", "country", "roles"]).catch(() => [])
+    scanDocs("sprint-requests/", ["createdAt", "name", "email", "country", "roles"]).catch(() => []),
+    getDoc<string[]>("admin/excluded-test-accounts.json")
   ]);
+
+  // Only explicitly listed test accounts are excluded. Later deletions still count.
+  const excluded = new Set(excludedIds ?? []);
 
   // One bucket per user id, filled from the document paths.
   type App = { createdAt: string; updatedAt: string; status: string; submittedAt: string | null; error: string | null; url: string; job: string };
@@ -149,7 +153,7 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
   };
   for (const d of docs) {
     const m = /^users\/([^/]+)\/(.+)$/.exec(d.path);
-    if (!m) continue;
+    if (!m || excluded.has(m[1])) continue;
     const b = bucket(m[1]);
     const rest = m[2];
     if (d.updatedAt > b.lastActivityAt) b.lastActivityAt = d.updatedAt;
@@ -179,7 +183,7 @@ export const loadAdminData = cache(async (range: number, includeInternal = false
     if (b?.emailFailures) parts.push(`${b.emailFailures} email${b.emailFailures > 1 ? "s" : ""} not delivered`);
     return parts.join("; ") || undefined;
   };
-  const allClerk: AdminUser[] = (clerkUsers ?? []).map((u) => {
+  const allClerk: AdminUser[] = (clerkUsers ?? []).filter((u) => !excluded.has(u.id)).map((u) => {
     const b = buckets.get(u.id);
     const apps = b?.apps ?? [];
     const sorted = [...apps].sort((a, c) => a.createdAt.localeCompare(c.createdAt));
