@@ -10,7 +10,8 @@ import { CopyField } from "@/components/copy-field";
 
 export const dynamic = "force-dynamic";
 
-export default async function ConnectPage() {
+export default async function ConnectPage({ searchParams }: { searchParams: Promise<{ assistant?: string }> }) {
+  const { assistant } = await searchParams;
   const uid = await requireUserId();
   const s = await getSettings(uid);
   const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -33,7 +34,7 @@ export default async function ConnectPage() {
       <section aria-labelledby="choose-assistant">
         <div className="mb-4"><h2 id="choose-assistant" className="text-lg font-semibold tracking-tight">Choose your assistant</h2><p className="mt-1 text-[13px] text-muted">Open a guide for step-by-step instructions.</p></div>
         <div className="grid items-start gap-3 md:grid-cols-2">
-          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+          <details id="assistant-claude" open={assistant === "claude"} className="group scroll-mt-6 rounded-2xl border border-line bg-white open:shadow-sm">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fbede7]"><Image src="/connect-icons/claude.svg" alt="" width={25} height={25} /></span>
               <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">Claude</span><span className="block text-[12px] text-muted">Web & desktop · Custom connector</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
@@ -43,7 +44,7 @@ export default async function ConnectPage() {
               <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 font-medium text-[#267669]">Claude setup guide <ArrowUpRight size={14} /></a>
             </div>
           </details>
-          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+          <details id="assistant-codex" open={assistant === "codex"} className="group scroll-mt-6 rounded-2xl border border-line bg-white open:shadow-sm">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eef0ee]"><Image src="/connect-icons/openai.svg" alt="" width={25} height={25} /></span>
               <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">Codex</span><span className="block text-[12px] text-muted">CLI & desktop · Terminal setup</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
@@ -55,7 +56,7 @@ export default async function ConnectPage() {
               <a href="https://learn.chatgpt.com/docs/extend/mcp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#267669]">Codex MCP guide <ArrowUpRight size={14} /></a>
             </div>
           </details>
-          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+          <details id="assistant-chatgpt" open={assistant === "chatgpt"} className="group scroll-mt-6 rounded-2xl border border-line bg-white open:shadow-sm">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eef0ee]"><Image src="/connect-icons/openai.svg" alt="" width={25} height={25} /></span>
               <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">ChatGPT</span><span className="block text-[12px] text-muted">Web · Custom MCP server</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
@@ -66,7 +67,7 @@ export default async function ConnectPage() {
               <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 font-medium text-[#267669]">ChatGPT setup guide <ArrowUpRight size={14} /></a>
             </div>
           </details>
-          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+          <details id="assistant-cursor" open={assistant === "cursor"} className="group scroll-mt-6 rounded-2xl border border-line bg-white open:shadow-sm">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f0f0ef]"><Image src="/connect-icons/cursor.svg" alt="" width={25} height={25} /></span>
               <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">Cursor</span><span className="block text-[12px] text-muted">Editor · MCP configuration</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
