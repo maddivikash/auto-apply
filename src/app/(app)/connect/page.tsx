@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import { ArrowUpRight, ChevronDown, PlugZap } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { getSettings } from "@/lib/store";
 import { rotateApiKeyAction, revokeApiKeyAction } from "../../actions";
@@ -14,18 +16,71 @@ export default async function ConnectPage() {
   const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
   return (
     <div className="space-y-8">
-      <PageHeader title="Connect" description="Let your AI agent apply for you. Claude, Codex, Muse, ChatGPT or any compatible MCP client can prepare applications, ask you the open questions, fill the form in its own browser and tell this app when it submitted." />
-      <section className="panel grid gap-6 p-5 md:grid-cols-[200px_1fr] md:p-6">
-        <div><h2 className="text-[15px] font-semibold">MCP server</h2><p className="mt-1 text-[12.5px] leading-relaxed text-muted">Add this URL in your agent. It signs you in with your account here; no key to paste.</p></div>
-        <div className="space-y-3">
-          <CopyField value={`${appUrl}/mcp`} label="MCP URL" />
-          <div className="space-y-2 text-[13px] text-muted">
-            <p><strong className="text-fg">Claude:</strong> Open Connectors, choose Add → Custom → Web, then enter the MCP URL.</p>
-            <p><strong className="text-fg">Codex:</strong> Run <code className="kbd break-all">codex mcp add lazy-apply --url {appUrl}/mcp</code>, then <code className="kbd">codex mcp login lazy-apply</code>.</p>
-            <p><strong className="text-fg">Muse:</strong> Open Settings → Connectors → Custom connector, then enter the MCP URL.</p>
-            <p>Follow your assistant’s sign-in prompts to connect your Lazy Apply account.</p>
+      <PageHeader title="Connect your AI" description="Bring Lazy Apply into the AI assistant you already use. Choose your assistant below and connect your account in a few steps." />
+      <section className="overflow-hidden rounded-2xl border border-[#cce4dd] bg-[#eef8f4] p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#267669]"><PlugZap size={13} /> One connection, more possibilities</div>
+            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Your job search, in your AI assistant.</h2>
+            <p className="mt-2 text-[13.5px] leading-6 text-muted">Connect once to prepare applications, answer questions and keep your job search in sync. Sign in with your Lazy Apply account when prompted.</p>
           </div>
         </div>
+        <div className="mt-6 rounded-xl border border-[#d7eae3] bg-white p-4 sm:p-5">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2"><p className="text-[13px] font-semibold">Your MCP server URL</p><span className="text-[12px] text-muted">Use this URL in your assistant</span></div>
+          <CopyField value={`${appUrl}/mcp`} label="MCP URL" />
+        </div>
+      </section>
+      <section aria-labelledby="choose-assistant">
+        <div className="mb-4"><h2 id="choose-assistant" className="text-lg font-semibold tracking-tight">Choose your assistant</h2><p className="mt-1 text-[13px] text-muted">Open a guide for step-by-step instructions.</p></div>
+        <div className="grid items-start gap-3 md:grid-cols-2">
+          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fbede7]"><Image src="/connect-icons/claude.svg" alt="" width={25} height={25} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">Claude</span><span className="block text-[12px] text-muted">Web & desktop · Custom connector</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="border-t border-line px-5 pb-5 pt-4 text-[13px] leading-6 text-muted">
+              <ol className="list-decimal space-y-2 pl-4"><li>In Claude, open <strong className="text-fg">Settings → Connectors</strong>.</li><li>Choose <strong className="text-fg">Add → Add custom connector</strong>, paste the MCP URL above, and continue.</li><li>Confirm the name and OAuth sign-in method, then add the connector.</li><li>Sign in to Lazy Apply and approve the connection when prompted.</li></ol>
+              <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 font-medium text-[#267669]">Claude setup guide <ArrowUpRight size={14} /></a>
+            </div>
+          </details>
+          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eef0ee]"><Image src="/connect-icons/openai.svg" alt="" width={25} height={25} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">Codex</span><span className="block text-[12px] text-muted">CLI & desktop · Terminal setup</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 border-t border-line px-5 pb-5 pt-4 text-[13px] leading-6 text-muted">
+              <p>1. Open a terminal with the Codex CLI installed. Run:</p><CopyField value={`codex mcp add lazy-apply --url ${appUrl}/mcp`} label="Codex add command" />
+              <p>2. Sign in with Lazy Apply when your browser opens:</p><CopyField value="codex mcp login lazy-apply" label="Codex login command" />
+              <p>3. Restart Codex, then ask it to use Lazy Apply. Run <code className="kbd">codex mcp list</code> to check the connection.</p>
+              <a href="https://learn.chatgpt.com/docs/extend/mcp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#267669]">Codex MCP guide <ArrowUpRight size={14} /></a>
+            </div>
+          </details>
+          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eef0ee]"><Image src="/connect-icons/openai.svg" alt="" width={25} height={25} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">ChatGPT</span><span className="block text-[12px] text-muted">Web · Custom MCP server</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="border-t border-line px-5 pb-5 pt-4 text-[13px] leading-6 text-muted">
+              <ol className="list-decimal space-y-2 pl-4"><li>Open <strong className="text-fg">Plugins</strong> in ChatGPT, select <strong className="text-fg">+ → Add custom MCP server</strong>.</li><li>Name it Lazy Apply, paste the MCP URL under Connection, and choose OAuth authentication.</li><li>Review the prompt, create the plugin, and sign in to Lazy Apply when asked.</li></ol>
+              <p className="mt-3 rounded-lg bg-surface-2/60 p-3 text-[12px]">Availability and creation permissions depend on your plan and workspace settings. Your workspace admin may need to add it.</p>
+              <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 font-medium text-[#267669]">ChatGPT setup guide <ArrowUpRight size={14} /></a>
+            </div>
+          </details>
+          <details className="group rounded-2xl border border-line bg-white open:shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f0f0ef]"><Image src="/connect-icons/cursor.svg" alt="" width={25} height={25} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">Cursor</span><span className="block text-[12px] text-muted">Editor · MCP configuration</span></span><ChevronDown size={17} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 border-t border-line px-5 pb-5 pt-4 text-[13px] leading-6 text-muted">
+              <p>1. Open <code className="kbd">~/.cursor/mcp.json</code> for all projects, or <code className="kbd">.cursor/mcp.json</code> for one project.</p>
+              <p>2. Add this server to your existing <code className="kbd">mcpServers</code> object, or use this if the file is new:</p>
+              <CopyField value={JSON.stringify({ mcpServers: { "lazy-apply": { url: `${appUrl}/mcp` } } }, null, 2)} label="Cursor configuration" />
+              <p>3. Save the file, then follow Cursor’s sign-in prompt to connect your Lazy Apply account.</p>
+              <a href="https://cursor.com/guides/coding-agent-mcp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#267669]">Cursor MCP guide <ArrowUpRight size={14} /></a>
+            </div>
+          </details>
+        </div>
+        <p className="mt-4 text-[12.5px] leading-6 text-muted">Using Muse or another MCP client? Add the URL above as a custom remote connector and follow its sign-in prompts.</p>
       </section>
       <section className="panel grid gap-6 p-5 md:grid-cols-[200px_1fr] md:p-6">
         <div><h2 className="text-[15px] font-semibold">REST API key</h2><p className="mt-1 text-[12.5px] leading-relaxed text-muted">For connectors and scripts that want a plain HTTP API instead of MCP. Send it as <code className="kbd">Authorization: Bearer</code>.</p></div>
