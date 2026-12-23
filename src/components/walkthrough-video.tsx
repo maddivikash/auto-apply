@@ -26,11 +26,12 @@ export function WalkthroughVideo() {
         <div><h2 id="walkthrough-title" className="text-base font-semibold">See how Lazy Apply works</h2><p className="mt-1 text-[12.5px] text-muted">A real job posting with a fictional test profile. No application was submitted.</p></div>
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close walkthrough" className="btn-quiet h-9 w-9 !px-0"><X size={18} /></button>
       </div>
-      <video ref={video} className="aspect-video w-full bg-[#102b28]" controls playsInline preload="metadata" aria-label="Lazy Apply application walkthrough">
+      <video ref={video} className="aspect-[8/5] w-full bg-[#102b28]" controls playsInline preload="metadata" aria-label="Lazy Apply application walkthrough">
         <source src="/how/lazy-apply-walkthrough.mp4" type="video/mp4" />
+        <track src="/how/lazy-apply-walkthrough.vtt" kind="captions" srcLang="en" label="English" default />
         Your browser cannot play this video.
       </video>
-      <div className="px-5 py-4 text-[12.5px] leading-5 text-muted sm:px-6">Follow along: add a résumé and answers, connect the runner, add a job link, review and approve, then check the filled form. Runner and form illustrations are labelled. In Review first mode, you decide whether to submit.</div>
+      <div className="px-5 py-4 text-[12.5px] leading-5 text-muted sm:px-6">Follow along: add your résumé and answers, connect the runner, then choose Review first for a job. Runner setup and the sample form are illustrated; the recorded application uses fictional details.</div>
     </dialog>
   </>;
 }
