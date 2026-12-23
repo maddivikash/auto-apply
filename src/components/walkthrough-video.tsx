@@ -23,7 +23,7 @@ export function WalkthroughVideo() {
     </button>
     <dialog ref={dialog} onClose={stop} aria-labelledby="walkthrough-title" className="m-auto max-h-[90dvh] w-[min(92vw,900px)] overflow-y-auto rounded-2xl border border-line bg-white p-0 text-fg shadow-2xl backdrop:bg-[#081b1acc]">
       <div className="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
-        <div><h2 id="walkthrough-title" className="text-base font-semibold">See how Lazy Apply works</h2><p className="mt-1 text-[12.5px] text-muted">A real job posting with a fictional test profile. No application was submitted.</p></div>
+        <div><h2 id="walkthrough-title" className="text-base font-semibold">See how Lazy Apply works</h2><p className="mt-1 text-[12.5px] text-muted">A quick guide to preparing and reviewing an application.</p></div>
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close walkthrough" className="btn-quiet h-9 w-9 !px-0"><X size={18} /></button>
       </div>
       <video ref={video} className="aspect-[8/5] w-full bg-[#102b28]" controls playsInline preload="metadata" aria-label="Lazy Apply application walkthrough">
