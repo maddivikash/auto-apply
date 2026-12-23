@@ -12,6 +12,7 @@ import { waitState } from "@/lib/runner-wait";
 import { runnerSeen } from "@/lib/runner-link";
 import { getDoc } from "@/lib/docs";
 import Link from "next/link";
+import Image from "next/image";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
@@ -71,6 +72,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLink href="/answers" icon={<ListChecks size={16} />}>Answers</NavLink>
           <RunnerNavLink />
           <NavLink href="/connect" icon={<Plug size={16} />}>Connect</NavLink>
+          <div className="mb-1 ml-6 grid grid-cols-2 gap-1" aria-label="AI setup shortcuts">
+            {[
+              { id: "claude", label: "Claude", icon: "claude" },
+              { id: "codex", label: "Codex", icon: "openai" },
+              { id: "chatgpt", label: "ChatGPT", icon: "openai" },
+              { id: "cursor", label: "Cursor", icon: "cursor" },
+            ].map(({ id, label, icon }) => (
+              <a key={id} href={`/connect?assistant=${id}#assistant-${id}`} aria-label={`${label} setup guide`} className="flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                <Image src={`/connect-icons/${icon}.svg`} alt="" width={15} height={15} />
+                <span>{label}</span>
+              </a>
+            ))}
+          </div>
           <NavLink href="/refer" icon={<Gift size={16} />}>Refer a friend</NavLink>
         </nav>
         <div className="mt-auto px-2 pb-3 text-[12px] text-muted"><span className="font-semibold text-fg">{remaining}</span> applications left <span className="text-faint">· {balance.used} used</span></div>
