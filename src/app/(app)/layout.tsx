@@ -25,6 +25,7 @@ import { PlanOffer, PlanBadge } from "@/components/plan-offer";
 import { RunnerNavLink } from "@/components/runner-nav-link";
 import { NavLink } from "@/components/nav-link";
 import { Brand } from "@/components/brand";
+import { WalkthroughVideo } from "@/components/walkthrough-video";
 import { HideOn } from "@/components/hide-on";
 import { ClerkShell } from "@/components/clerk-shell";
 import { after } from "next/server";
@@ -58,6 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <SubmissionMode initial={(await cookies()).get("submissionMode")?.value !== "review"}>
     <div className="relative flex min-h-screen bg-bg animate-[fade-in_0.35s_ease-out_both]">
       <Suspense fallback={null}><RunnerGate uid={uid} /></Suspense>
+      <WalkthroughVideo />
       <PlanOffer plans={accountPlans(uid)} />
       <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-line bg-bg px-4 py-5 md:flex">
         {brand}
