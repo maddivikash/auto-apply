@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, FileUp, ListChecks, Plus, Trash2 } from "lucide-react";
 import { TEMPLATES, type TemplateId } from "@/lib/resume/templates";
 import { type Manual, manualHtml } from "@/lib/resume/manual";
 import { ResumeFrame } from "./resume-frame";
@@ -27,10 +27,12 @@ function field(key:string,label:string,value:string,change:(s:string)=>void,mult
   </label>;
 }
 
-export function ManualEditor({base,initial,hasProfile,save,download}:{
+export function ManualEditor({base,initial,hasProfile,save,download,upload,details}:{
+  upload:React.ReactNode;details:React.ReactNode;
   base:Manual;initial:Manual|null;hasProfile:boolean;save:(d:Manual|null)=>Promise<void>;download:(d:Manual)=>Promise<Uint8Array>
 }){
   const router=useRouter();
+  const [tool,setTool]=useState<"upload"|"details"|null>(hasProfile||initial?null:"upload");
   const [leave,setLeave]=useState(false);
   const [draft,set]=useState(initial??base);
   const [saved,remember]=useState(initial);
@@ -111,15 +113,21 @@ export function ManualEditor({base,initial,hasProfile,save,download}:{
         <button className="btn-primary" disabled={!!busy||!draft.name.trim()} onClick={()=>action("download")}><Download size={15}/>{busy==="download"?"Preparing…":"Download PDF"}</button>
       </div>
     </div>
-    <div className="flex flex-wrap items-center gap-3">
-      <label className="flex items-center gap-2 text-sm">Template
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="flex min-w-0 items-center gap-2 text-sm">Template
         <select disabled={!!busy} className="field" value={draft.template} onChange={e=>change({template:e.target.value as TemplateId})}>
           {TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
       <button className="btn-ghost lg:hidden" onClick={()=>preview(!view)}>{view?"Edit details":"Preview"}</button>
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <button type="button" className="btn-ghost !px-3 !text-[13px] aria-expanded:bg-accent-soft aria-expanded:text-accent" aria-expanded={tool==="upload"} aria-controls="import" onClick={()=>setTool(tool==="upload"?null:"upload")}><FileUp size={15}/>Upload resume</button>
+        {hasProfile&&<button type="button" className="btn-quiet !px-2 !text-[13px] aria-expanded:bg-accent-soft aria-expanded:text-accent" aria-expanded={tool==="details"} aria-controls="application-details" onClick={()=>setTool(tool==="details"?null:"details")}><ListChecks size={15}/>Application details</button>}
+      </div>
       {!draft.name.trim()&&<span className="text-xs text-muted">Enter a name to download.</span>}
     </div>
+    <section id="import" aria-label="Import resume" hidden={tool!=="upload"} className="panel p-4">{upload}</section>
+    {hasProfile&&<section id="application-details" aria-label="Application details" hidden={tool!=="details"} className="panel p-4">{details}</section>}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
       <fieldset disabled={!!busy} className={`panel-pad min-w-0 space-y-5 ${view?"hidden lg:block":""}`}>
         <nav className="flex flex-wrap gap-1" aria-label="Resume sections">
