@@ -1,17 +1,7 @@
-import { choose, DAY, render } from "@/lib/reminders";
-import type { Application } from "@/lib/store";
+import { reminderSamples } from "@/lib/reminder-samples";
 
 export function GET() {
-  const old = DAY, now = DAY*3;
-  const app = (status:Application["status"], extra = {}) => ({id:"demo",status,updatedAt:new Date(old).toISOString(),
-    questions:[],job:{title:"Product Engineer",company:"Northstar"},resumePdfUrl:"demo",...extra} as unknown as Application);
-  const sample = (a?:Application, seen=0, profile:number|null=old) =>
-    render(choose(now,old,profile,a?[a]:[],seen,"",new Map())!,"Sam");
-  const mails = [
-    sample(undefined,0,null),sample(),sample(app("ready",{questions:Array(3).fill({label:"Location",needsHuman:true,required:true})})),
-    sample(app("ready")),sample(app("approved")),sample(app("approved"),old),sample(app("filled")),
-    sample(app("code_required")),sample(app("failed")),sample(app("unsupported"))
-  ];
+  const mails = reminderSamples();
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lazy Apply · Reminder emails</title><style>
 *{box-sizing:border-box}body{margin:0;font:15px system-ui;color:#152d2d;background:#fafbf9}header,main,.tools{display:flex;align-items:center;gap:14px}
