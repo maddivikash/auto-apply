@@ -27,12 +27,12 @@ function applicationDraft(a: Application, seen: number, email: string) {
   if (sampleContact(a,email)) return;
   if (a.status === "code_required" && !a.verificationCode)
     return message("code","Check your application verification",
-      "Greenhouse requested a code for " + job + ". Open the application to check the next step. The original code may have expired.", "Check verification", path + "#top-code");
+      "Greenhouse requested a code for " + job + ". Open the application to check the next step. The original code may have expired.", "Check verification", path + "?focus=top-code#top-code");
   if (a.status === "ready" || a.status === "filled") {
     const count = requiredOpenQuestions(a).length;
     if (count) return message("answers","Your application needs " + count + (count === 1 ? " answer" : " answers"),
       "Your application for " + job + " is waiting for your answers. Complete the required fields to continue." +
-      (a.autoAfterAnswers ? " Auto apply may submit once your answers are saved and checks pass." : ""), "Answer questions", path + "#answers");
+      (a.autoAfterAnswers ? " Auto apply may submit once your answers are saved and checks pass." : ""), "Answer questions", path + "?focus=answers#answers");
     if (a.status === "filled") return message("submit","Your application is ready to submit",
       "The form for " + job + " is filled in. Review it and select Submit application when you’re ready.", "Review form");
     if (a.resumePdfUrl && a.job) return message("review","Your tailored resume is ready for review",
