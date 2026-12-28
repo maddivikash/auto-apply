@@ -451,3 +451,29 @@ export async function removeChargedApplication(uid:string, id:string) {
     writeFileSync(join(LOCAL_DIR,to),JSON.stringify({submitted:app.source !== "mcp" && (app.status === "submitted" || !!app.submittedAt)}));
   } else await delDoc(from);
 }
+
+// First enabled run sets the permanent cohort boundary. Never backfill existing accounts.
+export async function reminderStart(now: number) {
+  const path = arg("admin/reminder-start.json");
+  const [, rows] = await turso([
+    { sql: "INSERT OR IGNORE INTO docs(path,body,updated_at) VALUES(?,?,?)", args:[path,arg(String(now)),arg(new Date(now).toISOString())] },
+    { sql: "SELECT body FROM docs WHERE path=?", args:[path] }
+  ]);
+  const start = Number(text(rows[0][0]));
+  if (!Number.isSafeInteger(start) || start <= 0) throw new Error("Invalid reminder start");
+  return start;
+}
+
+// Reserve before contacting Resend. A competing cron or uncertain delivery must never send twice.
+export async function reserveReminder(uid: string, key: string, snapshot: number, now: number) {
+  const root = "users/" + uid + "/";
+  const prefix = root + "reminders/";
+  const [rows] = await turso([{sql: `INSERT OR IGNORE INTO docs(path,body,updated_at)
+    SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM docs WHERE path >= ? AND path < ? AND updated_at > ?)
+    AND NOT EXISTS (SELECT 1 FROM docs WHERE path = ? AND json_extract(body,'$.disabled') = 1)
+    AND NOT EXISTS (SELECT 1 FROM docs WHERE path >= ? AND path < ? AND updated_at >= ?)
+    RETURNING path`, args: [arg(prefix + key + ".json"),arg(JSON.stringify({key, status:"reserved"})),arg(new Date(now).toISOString()),
+      ...prefixRange(prefix),arg(new Date(now - 86400000).toISOString()),arg(root + "reminder-preferences.json"),
+      ...prefixRange(root),arg(new Date(snapshot).toISOString())] }]);
+  return rows.length === 1;
+}
