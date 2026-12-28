@@ -30,7 +30,7 @@ export function ProfileEditor({ initial, contactOnly = false }: { initial: Profi
   const show = (id: SectionId) => (tab === id ? "" : "hidden");
 
   return (
-    <form action={saveProfileAction} className={contactOnly ? "max-w-3xl" : "grid gap-5 lg:grid-cols-[200px_1fr] lg:items-start"}>
+    <form action={saveProfileAction} className={contactOnly ? "w-full min-w-0" : "grid gap-5 lg:grid-cols-[200px_1fr] lg:items-start"}>
       <input type="hidden" name="profile" value={JSON.stringify(p)} readOnly />
       {!contactOnly && <nav aria-label="Profile sections" className="-mx-5 flex gap-1 overflow-x-auto px-5 lg:sticky lg:top-8 lg:mx-0 lg:flex-col lg:px-0">
         {sections.map(([id, label, count]) => (
@@ -43,14 +43,14 @@ export function ProfileEditor({ initial, contactOnly = false }: { initial: Profi
       <Section title="Contact" className={show("contact")}>
         <div className="grid gap-3 md:grid-cols-2">
           {(["name", "email", "phone", "location", "linkedin", "github", "website"] as const).map((k) => (
-            <label key={k} className="text-[13px]"><span className="text-muted">{k[0].toUpperCase() + k.slice(1)}</span><input className="field mt-1.5" value={p[k]} onChange={(e) => set(k, e.target.value)} /></label>
+            <label key={k} className="text-[13px]"><span className="text-muted">{k === "linkedin" ? "LinkedIn" : k === "github" ? "GitHub" : k[0].toUpperCase() + k.slice(1)}</span><input className="field mt-1.5" value={p[k]} onChange={(e) => set(k, e.target.value)} /></label>
           ))}
           <label className="text-[13px]"><span className="text-muted">Gender {!p.gender && <span className="text-danger">required</span>}</span>
             <select className="field mt-1.5" required={tab === "contact"} value={p.gender} onChange={(e) => set("gender", e.target.value)}>
               <option value="">Choose</option>
               {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
-            <span className="mt-1 block text-[12px] text-faint">Only used for the voluntary demographic question on forms. &quot;Prefer not to say&quot; picks the decline option.</span>
+            <span className="mt-1 block text-[12px] text-faint">For optional demographic questions. Choose “Prefer not to say” to decline.</span>
           </label>
         </div>
       </Section>
