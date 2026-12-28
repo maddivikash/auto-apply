@@ -57,6 +57,11 @@ export function resumeScorer(profile: Profile) {
     ...profile.roles.flatMap(r => [r.title,...r.bullets.flatMap(b => [b.text,...b.tags])])
   ];
   const skills = new Set(evidence.flatMap(t => postingSkills(t === "Go" ? "Golang" : t)));
+  const demonstrated = new Set([
+    ...profile.roles.flatMap(r => r.bullets.flatMap(b => [b.text, ...b.tags])),
+    ...profile.projects.flatMap(p => [p.stack, ...p.bullets])
+  ].flatMap(t => postingSkills(t)));
+  const hasNonInternRole = roles.some(r => !r.level.includes("intern"));
   return (title: string, listed: string[] = []) => {
     const target = role(title);
     const requested = [...new Set([...postingSkills(title), ...listed])];
@@ -74,9 +79,15 @@ export function resumeScorer(profile: Profile) {
     }
     // A short title alone cannot substantiate a percentage.
     const scored = listed.length > 0 && requested.length >= 2;
-    const points = best + 45 * hits.length / (requested.length || 1);
+    // Cheap catalog ranking: sparse tags carry less weight, and skills used in
+    // actual work get more credit than a skills-list mention. No network calls.
+    const evidenceCount = hits.reduce((n, skill) => n + (demonstrated.has(skill) ? 1 : 0.8), 0);
+    const coverage = evidenceCount / (requested.length || 1);
+    const confidence = requested.length / (requested.length + 2);
+    const internshipPenalty = hasNonInternRole && target.level.includes("intern") ? 9 : 0;
+    const points = Math.max(0, best + 45 * coverage * (0.65 + 0.35 * confidence) - internshipPenalty);
     const percent = scored ? Math.round(points) : null;
-    return { percent, hits, missing, closest: best >= 20 ? closest : "", rank: scored ? points : best * 0.8,
+    return { titleFit: best / 55, percent, hits, missing, closest: best >= 20 ? closest : "", rank: scored ? points : best * 0.8,
       recommend: scored && best >= 20 && hits.length > 0 && points >= 50 };
   };
 }
