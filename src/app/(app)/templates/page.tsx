@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUserId } from "@/lib/auth";
 import { getProfile, getSettings } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
@@ -26,7 +27,7 @@ export default async function TemplatesPage() {
     <div className="space-y-12">
       <div>
         <AtsBadge />
-        <PageHeader
+        <PageHeader actions={<Link href="/profile/resume" className="btn-ghost h-9">Edit my resume</Link>}
           title="Resume templates that parse cleanly"
           description={`Single column, real text, standard headings. Every template is read correctly by Greenhouse, Lever, Ashby and Workday. ${profile ? "Previews use your own profile." : "Previews use a sample profile until you upload yours."} New applications use your default; any single resume can switch in its editor.`}
         />
