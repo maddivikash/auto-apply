@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from "lucide-react";
 import { TEMPLATES, type TemplateId } from "@/lib/resume/templates";
@@ -29,6 +30,8 @@ function field(key:string,label:string,value:string,change:(s:string)=>void,mult
 export function ManualEditor({base,initial,hasProfile,save,download}:{
   base:Manual;initial:Manual|null;hasProfile:boolean;save:(d:Manual|null)=>Promise<void>;download:(d:Manual)=>Promise<Uint8Array>
 }){
+  const router=useRouter();
+  const [leave,setLeave]=useState(false);
   const [draft,set]=useState(initial??base);
   const [saved,remember]=useState(initial);
   const [tab,select]=useState<Tab>("contact");
@@ -86,7 +89,19 @@ export function ManualEditor({base,initial,hasProfile,save,download}:{
     </>;
   }
   return <div className="space-y-5">
-    <Link href="/profile" className="text-sm text-accent" onClick={e=>{if(dirty&&!confirm("Leave without saving your edits?"))e.preventDefault();}}>← Profile</Link>
+    <Link href="/profile" className="text-sm text-accent" onClick={e=>{if(dirty){e.preventDefault();setLeave(true);}}}>← Profile</Link>
+    {leave && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation">
+      <div role="dialog" aria-modal="true" aria-labelledby="manual-leave-title" className="w-full max-w-md rounded-xl bg-surface p-6 shadow-xl">
+        <h2 id="manual-leave-title" className="text-lg font-semibold">Save your changes?</h2>
+        <p className="mt-2 text-sm text-muted">You have unsaved edits to your resume.</p>
+        {notice && <p role="status" className="mt-2 text-sm text-danger">{notice}</p>}
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button className="btn-quiet" disabled={!!busy} onClick={()=>setLeave(false)}>Keep editing</button>
+          <button className="btn-ghost" disabled={!!busy} onClick={()=>router.push("/profile")}>Discard and leave</button>
+          <button className="btn-primary" disabled={!!busy} onClick={async()=>{run("save");say("");try{await save(draft);remember(draft);router.push("/profile");}catch{say("Couldn’t save your draft. Please try again.");run("");}}}>{busy ? "Saving…" : "Save and leave"}</button>
+        </div>
+      </div>
+    </div>}
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div><h1 className="text-[26px] font-medium tracking-tight">Edit my resume</h1>
         <p className="text-sm text-muted">This draft is separate from your profile and job applications.</p></div>

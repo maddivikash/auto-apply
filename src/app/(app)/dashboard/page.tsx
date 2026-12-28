@@ -5,6 +5,7 @@ import { repeatedFailure, sampleContact } from "@/lib/apply/attempts";
 import { ApplicationForm } from "@/components/application-form";
 import Link from "next/link";
 import { Upload } from "lucide-react";
+import { OpenResumeUpload } from "@/components/open-resume-upload";
 import { requireUserId } from "@/lib/auth";
 import { listApplications, getProfile, getSettings, saveApplication } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
@@ -34,9 +35,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (!profile && apps.length === 0) return (
     <div className="space-y-8">
       <PageHeader title="Applications" description="Upload your resume to find matching jobs and start your first application." />
+      <Link href="/profile/resume" className="panel block p-4"><span className="mr-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">New</span> Edit your resume and download a PDF →</Link>
       <EmptyState icon={<Upload size={26} />} title="Start with your resume"
         body="Upload the resume you already have. It becomes your profile: every tailored resume and every form answer is written only from it. Then paste a job link here, or search for jobs."
-        primary={{ href: "/profile?welcome=1#import", label: "Upload your resume" }} secondary={{ href: "/discover", label: "Browse roles first" }} />
+        primary={{ href: "/profile?welcome=1#import", label: "Upload your resume", upload: true }} secondary={{ href: "/discover", label: "Browse roles first" }} />
     </div>
   );
   const known = withProfileFallback(Settings.parse(settings ?? {}), profile);
@@ -62,6 +64,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-8">
       {fallback.length > 0 && <ApplicationFallback postings={fallback} />}
+      <Link href="/profile/resume" className="panel flex flex-wrap items-center justify-between gap-3 p-4"><span><span className="mr-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">New</span> Edit your resume and download a PDF</span><span className="text-sm text-accent">Open editor →</span></Link>
       <AutoRefresh seconds={!paused && (s.inProgress || s.awaitingSubmit) ? 5 : 20} />
       <PageHeader title="Applications" description={apps.length ? "Track your applications and answer any remaining questions." : "Choose a job matched to your resume or paste a posting below."} />
 
@@ -81,7 +84,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ) : (
         <section className="panel-pad flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
           <div><h2 className="text-[16px] font-semibold">First, build your profile</h2><p className="mt-1 text-[13.5px] text-muted">Upload your current resume once. Every tailored resume is written only from what it contains.</p></div>
-          <Link href="/profile#import" className="btn-primary"><Upload size={15} /> Upload resume</Link>
+          <OpenResumeUpload />
         </section>
       )}
 

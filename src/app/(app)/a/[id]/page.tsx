@@ -5,7 +5,7 @@ import { repeatedFailure, sampleContact } from "@/lib/apply/attempts";
 import { singleJobCountry } from "@/lib/defaults";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Camera, Check, PenLine, Upload } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Camera, Check, PenLine } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { fileHref, getApplication, getProfile, getSettings, saveApplication, type Application, type QuestionState } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
@@ -25,6 +25,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { RegeneratePanel } from "@/components/regenerate-panel";
 import { CodeForm } from "@/components/code-form";
+import { OpenResumeUpload } from "@/components/open-resume-upload";
 import { ResumeToggle } from "@/components/resume-toggle";
 import { RequiredTag } from "@/components/required-tag";
 import { getBank } from "@/lib/apply/bank";
@@ -117,7 +118,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
       )}
       {repeatedFailure(app) && <Notice tone="signal">We couldn’t finish after two attempts.
         <div className="mt-3 flex flex-wrap gap-2"><a className="btn-primary" target="_blank" rel="noreferrer" href={app.url}>Apply manually</a><Link className="btn-ghost" href="/discover">Browse other jobs</Link></div></Notice>}
-      {app.status === "failed" && !repeatedFailure(app) && <Notice tone="signal">Something went wrong. Please try again in a moment. <div className="mt-3 flex flex-wrap gap-2">{!profile && <Link href="/profile?welcome=1" className="btn-primary h-9"><Upload size={15} /> Upload resume</Link>}<ActionButton action={retryApplicationAction} id={app.id} pending="Trying again" className={profile ? "btn-ghost h-8" : "btn-ghost h-9"}>Try again</ActionButton></div></Notice>}
+      {app.status === "failed" && !repeatedFailure(app) && <Notice tone="signal">Something went wrong. Please try again in a moment. <div className="mt-3 flex flex-wrap gap-2">{!profile && <OpenResumeUpload className="btn-primary h-9" />}<ActionButton action={retryApplicationAction} id={app.id} pending="Trying again" className={profile ? "btn-ghost h-8" : "btn-ghost h-9"}>Try again</ActionButton></div></Notice>}
       {app.status === "unsupported" && <Notice tone="signal">We couldn’t open this posting. Try a direct Greenhouse, Lever or Ashby link.</Notice>}
 
       {!app.job ? (

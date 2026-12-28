@@ -48,6 +48,7 @@ export default async function Landing() {
               <Link prefetch={true} href="/sign-up" className="btn-primary btn-lg">Start auto-applying</Link>
               <Link href="#how" className="btn-lg inline-flex items-center px-3 text-[15px] text-muted hover:text-fg">Watch it work →</Link>
             </div>
+            <Link href="/profile/resume" className="mt-5 inline-flex items-center gap-2 text-sm text-muted hover:text-fg"><span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">New</span> Edit your resume and download a PDF →</Link>
             <ul className="mt-9 grid max-w-md grid-cols-3 gap-4 border-t border-line pt-5 text-[12.5px] text-muted">
               <li><span className="block text-[22px] font-medium text-fg">~60s</span>link to tailored resume</li>
               <li><span className="block text-[22px] font-medium text-fg">130+</span>company boards</li>

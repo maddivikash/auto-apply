@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OpenResumeUpload } from "./open-resume-upload";
 
 /**
  * A page with nothing to show yet: what will appear here, what is on its way, and the next step.
@@ -7,7 +8,7 @@ import Link from "next/link";
 export function EmptyState({ icon, title, body, steps = [], primary, secondary }: {
   icon: React.ReactNode; title: string; body: string;
   steps?: { label: string; count: number; href: string; tone?: "go" | "signal" | "accent" }[];
-  primary?: { href: string; label: string }; secondary?: { href: string; label: string };
+  primary?: { href: string; label: string; upload?: boolean }; secondary?: { href: string; label: string };
 }) {
   const live = steps.filter((s) => s.count > 0);
   const dot = { go: "bg-go", signal: "bg-signal", accent: "bg-accent" };
@@ -31,7 +32,7 @@ export function EmptyState({ icon, title, body, steps = [], primary, secondary }
         )}
         {(primary || secondary) && (
           <div className="mt-7 flex flex-wrap justify-center gap-2">
-            {primary && <Link href={primary.href} className="btn-primary">{primary.label}</Link>}
+            {primary && (primary.upload ? <OpenResumeUpload /> : <Link href={primary.href} className="btn-primary">{primary.label}</Link>)}
             {secondary && <Link href={secondary.href} className="btn-ghost">{secondary.label}</Link>}
           </div>
         )}
