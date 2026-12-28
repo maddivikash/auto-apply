@@ -9,7 +9,7 @@ export default function Page() {
       <ClerkLoading>{loading}</ClerkLoading>
       <ClerkFailed><AuthCardSkeleton title="Create your Lazy Apply account" failed /></ClerkFailed>
       <ClerkLoaded>
-        <SignUp fallback={loading} forceRedirectUrl="/profile?welcome=1" appearance={clerkAppearance} />
+        <SignUp fallback={loading} fallbackRedirectUrl="/profile?welcome=1" appearance={clerkAppearance} />
       </ClerkLoaded>
     </AuthShell>
   );
