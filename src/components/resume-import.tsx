@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { countries } from "@/lib/jobs/countries";
 import { setSearchCountryAction } from "@/app/actions";
 import { SubmitButton } from "./submit-button";
@@ -48,7 +50,8 @@ function ImportProgress({ stage, detail }: Progress) {
   );
 }
 
-export function ResumeImport({ children, className, onBusy, onSaved }: { onSaved?: () => void; children: ReactNode; className: string; onBusy?: (busy: boolean) => void }) {
+export function ResumeImport({ children, className, onBusy, onSaved, onReview, reviewAfterSave = false }: { onReview?: () => void; reviewAfterSave?: boolean; onSaved?: () => void; children: ReactNode; className: string; onBusy?: (busy: boolean) => void }) {
+  const router = useRouter();
   const [progress, setProgress] = useState<Progress>();
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,6 +81,7 @@ export function ResumeImport({ children, className, onBusy, onSaved }: { onSaved
           const next: Progress = JSON.parse(line);
           if (next.stage === "error") throw new Error(next.detail);
           if (next.stage === "saved") {
+            if (reviewAfterSave) { router.refresh(); }
             onSaved?.();
             onBusy?.(false);
             setProgress(next);
@@ -93,6 +97,7 @@ export function ResumeImport({ children, className, onBusy, onSaved }: { onSaved
       onBusy?.(false);
     }
   }
+  if (progress?.stage === "saved" && reviewAfterSave) return <div className="rounded-lg bg-go-soft p-4 text-sm text-go" role="status">Profile saved. Review your updated details below. <button type="button" className="ml-2 underline" onClick={() => setProgress(undefined)}>Import another resume</button></div>;
   if (progress?.stage === "saved") return (
     <form action={setSearchCountryAction} className="mt-5 grid gap-3">
       {!onSaved && <h2 className="text-xl font-semibold tracking-tight">Select your country to see relevant job matches</h2>}
@@ -109,7 +114,7 @@ export function ResumeImport({ children, className, onBusy, onSaved }: { onSaved
       </label>
       <p className="text-xs leading-5 text-muted">We’ll match your resume with jobs in your selected country and remote roles open worldwide.</p>
       <SubmitButton pending="Finding your best matches…">Show my top matches</SubmitButton>
-      <a href="/profile" className="btn-quiet">Review profile instead</a>
+      <Link href="/profile" className="btn-quiet" onClick={() => onReview ? onReview() : router.refresh()}>Review profile instead</Link>
     </form>
   );
   return (
