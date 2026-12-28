@@ -97,7 +97,7 @@ export function ResumeImport({ children, className, onBusy, onSaved, onReview, r
       onBusy?.(false);
     }
   }
-  if (progress?.stage === "saved" && reviewAfterSave) return <div className="rounded-lg bg-go-soft p-4 text-sm text-go" role="status">Profile saved. Review your updated details below. <button type="button" className="ml-2 underline" onClick={() => setProgress(undefined)}>Import another resume</button></div>;
+  if (progress?.stage === "saved" && reviewAfterSave) return <div className="rounded-lg bg-go-soft p-4 text-sm text-go" role="status">Import saved. Review Application details below. <button type="button" className="ml-2 underline" onClick={() => setProgress(undefined)}>Import another resume</button></div>;
   if (progress?.stage === "saved") return (
     <form action={setSearchCountryAction} className="mt-5 grid gap-3">
       {!onSaved && <h2 className="text-xl font-semibold tracking-tight">Select your country to see relevant job matches</h2>}
