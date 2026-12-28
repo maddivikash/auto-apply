@@ -27,7 +27,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       {need === "resume" && !profile && <p className="rounded-[var(--radius-ctl)] bg-accent-soft px-4 py-3 text-[13.5px]">Upload your resume first. Every application is written from it, so there is nothing to prepare until your profile exists.</p>}
       {erased && <p role="status" className="text-sm text-go">Selected data deleted.</p>}
       <section id="import" className={`panel-pad ${!profile ? "border-dashed" : ""}`}>
-        <ResumeImport className="flex flex-col gap-3">
+        <ResumeImport reviewAfterSave={!!profile} className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <label className="flex flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-ctl)] border border-line bg-surface-2/60 px-3 py-2 text-[13.5px] text-muted hover:border-line-strong">
               <FileUp size={16} className="shrink-0 text-faint" />
@@ -49,7 +49,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         {saved && (missing ? <p className="mt-2 text-[13px] text-signal">Saved. Add your {missing} to continue.</p> : <p className="mt-2 text-[13px] text-go">Saved.</p>)}
       </section>
       {profile && !profile.gender && <p className="rounded-[var(--radius-ctl)] bg-signal-soft px-4 py-3 text-[13.5px] text-signal">Gender is missing. Forms ask it as a voluntary question; pick a value or &quot;Prefer not to say&quot; under Contact, then save.</p>}
-      {profile ? <ProfileEditor initial={profile} /> : <section className="panel px-6 py-16 text-center text-[13.5px] text-muted">No profile yet. Upload a resume above and every section appears here for editing.</section>}
+      {profile ? <ProfileEditor key={JSON.stringify(profile)} initial={profile} /> : <section className="panel px-6 py-16 text-center text-[13.5px] text-muted">No profile yet. Upload a resume above and every section appears here for editing.</section>}
       <EraseProfile items={items} hasProfile={!!profile} />
       <DeleteAccount uid={uid} />
     </div>
