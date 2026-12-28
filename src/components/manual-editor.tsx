@@ -1,0 +1,132 @@
+"use client";
+import Link from "next/link";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Download, Plus, Trash2 } from "lucide-react";
+import { TEMPLATES, type TemplateId } from "@/lib/resume/templates";
+import { type Manual, manualHtml } from "@/lib/resume/manual";
+import { ResumeFrame } from "./resume-frame";
+
+const groups={
+  education:{school:"School",degree:"Degree",place:"Location",dates:"Dates",gpa:"GPA"},
+  roles:{company:"Company",title:"Job title",start:"Start",end:"End",details:"Highlights"},
+  projects:{name:"Project",stack:"Tools",year:"Year",details:"Highlights"},
+  skills:{label:"Category",items:"Skills, separated by commas"}
+};
+const labels={education:"education entry",roles:"role",projects:"project",skills:"skill group"};
+const tabs={contact:"Contact",roles:"Experience",education:"Education",projects:"Projects",skills:"Skills",more:"More"};
+type Group=keyof typeof groups;
+type Tab=keyof typeof tabs;
+type Row=Record<string,string>;
+
+function field(key:string,label:string,value:string,change:(s:string)=>void,multi=false){
+  return <label key={key} className={`block text-[13px] text-muted ${multi||key==="items"?"col-span-full":""}`}>{label}
+    {multi?<textarea className="field mt-1.5 text-fg" rows={Math.max(4,Math.min(12,value.split("\n").length+1))}
+      placeholder="One item per line" value={value} onChange={e=>change(e.target.value)} />:
+      <input className="field mt-1.5 text-fg" value={value} onChange={e=>change(e.target.value)} />}
+  </label>;
+}
+
+export function ManualEditor({base,initial,hasProfile,save,download}:{
+  base:Manual;initial:Manual|null;hasProfile:boolean;save:(d:Manual|null)=>Promise<void>;download:(d:Manual)=>Promise<Uint8Array>
+}){
+  const [draft,set]=useState(initial??base);
+  const [saved,remember]=useState(initial);
+  const [tab,select]=useState<Tab>("contact");
+  const [busy,run]=useState("");
+  const [notice,say]=useState("");
+  const [height,measure]=useState(0);
+  const [view,preview]=useState(false);
+  const deferred=useDeferredValue(draft);
+  const html=useMemo(()=>manualHtml(deferred),[deferred]);
+  const dirty=JSON.stringify(draft)!==JSON.stringify(saved??base);
+  useEffect(()=>{
+    if(!dirty)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[dirty]);
+  function change(patch:Partial<Manual>){set({...draft,...patch});say("");}
+  async function action(kind:"save"|"download"|"delete"){
+    if(kind==="delete"&&!confirm("Delete the saved draft and discard edits? Your profile and applications will stay unchanged."))return;
+    run(kind);say("");
+    try{
+      if(kind==="download"){
+        const data=await download(draft);
+        const url=URL.createObjectURL(new Blob([new Uint8Array(data)],{type:"application/pdf"}));
+        const a=document.createElement("a");a.href=url;
+        a.download=(draft.name.trim().replace(/[^\p{L}\p{N}-]+/gu,"_")||"Resume")+".pdf";
+        document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      }else{
+        const next=kind==="save"?draft:null;
+        await save(next);remember(next);set(next??base);say(next?"Draft saved.":"Draft deleted.");
+      }
+    }catch{say("Couldn’t "+kind+". Your edits are still here. Please retry.");}
+    finally{run("");}
+  }
+  function entries(group:Group){
+    const rows:Row[]=draft[group];
+    const update=(next:Row[])=>change({[group]:next});
+    function move(i:number,j:number){
+      const next=rows.slice();[next[i],next[j]]=[next[j],next[i]];update(next);
+    }
+    return <>
+      {rows.map((row,i)=><div key={i} className="space-y-3 border-b border-line pb-5">
+        <div className="flex items-center gap-1">
+          <strong className="mr-auto text-sm">{row.company||row.school||row.name||row.label||tabs[group]}</strong>
+          <button className="btn-quiet" aria-label="Move up" disabled={!i} onClick={()=>move(i,i-1)}><ArrowUp size={15}/></button>
+          <button className="btn-quiet" aria-label="Move down" disabled={i===rows.length-1} onClick={()=>move(i,i+1)}><ArrowDown size={15}/></button>
+          <button className="btn-quiet" aria-label={"Remove "+labels[group]} onClick={()=>{
+            if(!Object.values(row).some(Boolean)||confirm("Remove this "+labels[group]+" from the draft?"))update(rows.filter((_,j)=>i!==j));
+          }}><Trash2 size={15}/></button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">{Object.entries(groups[group]).map(([key,label])=>
+          field(key,label,row[key],v=>update(rows.map((r,j)=>j===i?{...r,[key]:v}:r)),key==="details"))}</div>
+      </div>)}
+      <button className="btn-ghost" onClick={()=>update([...rows,Object.fromEntries(Object.keys(groups[group]).map(k=>[k,""]))])}><Plus size={15}/> Add {labels[group]}</button>
+    </>;
+  }
+  return <div className="space-y-5">
+    <Link href="/profile" className="text-sm text-accent" onClick={e=>{if(dirty&&!confirm("Leave without saving your edits?"))e.preventDefault();}}>← Profile</Link>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div><h1 className="text-[26px] font-medium tracking-tight">Edit my resume</h1>
+        <p className="text-sm text-muted">This draft is separate from your profile and job applications.</p></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span role="status" className="text-xs text-muted">{notice||(dirty?"Unsaved changes":saved?"Saved draft":hasProfile?"From profile":"New draft")}</span>
+        <button className="btn-ghost" disabled={!!busy||(!dirty&&!!saved)} onClick={()=>action("save")}>{busy==="save"?"Saving…":"Save draft"}</button>
+        <button className="btn-primary" disabled={!!busy||!draft.name.trim()} onClick={()=>action("download")}><Download size={15}/>{busy==="download"?"Preparing…":"Download PDF"}</button>
+      </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2 text-sm">Template
+        <select disabled={!!busy} className="field" value={draft.template} onChange={e=>change({template:e.target.value as TemplateId})}>
+          {TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <button className="btn-ghost lg:hidden" onClick={()=>preview(!view)}>{view?"Edit details":"Preview"}</button>
+      {!draft.name.trim()&&<span className="text-xs text-muted">Enter a name to download.</span>}
+    </div>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+      <fieldset disabled={!!busy} className={`panel-pad min-w-0 space-y-5 ${view?"hidden lg:block":""}`}>
+        <nav className="flex flex-wrap gap-1" aria-label="Resume sections">
+          {(Object.keys(tabs) as Tab[]).map(k=><button key={k} aria-pressed={tab===k} onClick={()=>select(k)}
+            className={`rounded-lg px-3 py-2 text-sm ${tab===k?"bg-accent-soft text-accent":"text-muted hover:bg-surface-2"}`}>{tabs[k]}</button>)}
+        </nav>
+        {tab==="contact"?<div className="grid gap-3 sm:grid-cols-2">
+          {(["name","email","phone","linkedin","github","website"] as const).map(k=>field(k,({name:"Full name",email:"Email",phone:"Phone",linkedin:"LinkedIn",github:"GitHub",website:"Website"})[k],draft[k],v=>change({[k]:v})))}
+        </div>:tab==="more"?<>
+          {field("achievements","Achievements",draft.achievements,v=>change({achievements:v}),true)}
+          {field("coursework","Coursework",draft.coursework,v=>change({coursework:v}),true)}
+        </>:entries(tab)}
+        <div className="flex flex-wrap gap-3 border-t border-line pt-4 text-xs text-muted">
+          {dirty&&<button onClick={()=>{set(saved??base);say("");}}>Discard edits</button>}
+          {hasProfile&&<button onClick={()=>{if(confirm("Replace these edits with your current profile? Save to keep the new draft.")){set(base);say("");}}}>Reload from profile</button>}
+          {saved&&<button className="ml-auto text-danger" onClick={()=>action("delete")}>Delete draft</button>}
+        </div>
+      </fieldset>
+      <div className={`min-w-0 space-y-2 lg:sticky lg:top-5 ${view?"":"hidden lg:block"}`}>
+        <div className="flex justify-between text-xs text-muted"><span>Live preview</span><span>{height>1?"Scroll to see more · PDF keeps all content":"Letter size"}</span></div>
+        <ResumeFrame html={html} title="My resume" className="rounded-lg border border-line shadow-sm" interactive onMeasure={measure}/>
+      </div>
+    </div>
+  </div>;
+}

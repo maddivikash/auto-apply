@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { FileUp } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { DeleteAccount } from "@/components/delete-account";
@@ -22,7 +23,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const errorText = error === "file" ? "Choose a file first." : error === "empty" ? "That file had no readable text. Try a text-based PDF." : error ? decodeURIComponent(error) : null;
   return (
     <div className="space-y-8">
-      <PageHeader title={!profile ? (welcome ? "Welcome. Start with your resume." : "Start with your resume.") : "Profile"} description="The only source of facts for every tailored resume. Nothing that is not here can appear in an application. Upload one or several resumes to build it, then edit anything." />
+      <PageHeader actions={<Link href="/profile/resume" className="btn-ghost h-9">Edit my resume</Link>} title={!profile ? (welcome ? "Welcome. Start with your resume." : "Start with your resume.") : "Profile"} description="The only source of facts for every tailored resume. Nothing that is not here can appear in an application. Upload one or several resumes to build it, then edit anything." />
       {need === "resume" && !profile && <p className="rounded-[var(--radius-ctl)] bg-accent-soft px-4 py-3 text-[13.5px]">Upload your resume first. Every application is written from it, so there is nothing to prepare until your profile exists.</p>}
       {erased && <p role="status" className="text-sm text-go">Selected data deleted.</p>}
       <section id="import" className={`panel-pad ${!profile ? "border-dashed" : ""}`}>

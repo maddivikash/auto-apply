@@ -40,6 +40,7 @@ export async function eraseSelected(uid: string, profile: boolean, all: boolean,
     }
     await saveApplication(a);
   }
+  if (all) await delDoc(`users/${uid}/manual-resume.json`);
   if (profile) {
     const s = await getSettings(uid);
     if (s) await saveSettings(uid, Settings.parse({
