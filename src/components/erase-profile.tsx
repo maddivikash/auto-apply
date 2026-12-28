@@ -55,7 +55,7 @@ export function EraseProfile({ items, hasProfile }: { items: Item[]; hasProfile:
             </label>}
             <label className="flex cursor-pointer gap-3">
               <input className="mt-1 self-start" type="checkbox" name="all" checked={all} onChange={e => { setAll(e.target.checked); setPicked([]); }} />
-              <span><strong>Delete all resumes</strong><span className="mt-1 block text-sm text-muted">Removes generated resumes and all PDF versions. Uncheck to keep them or choose individual jobs.</span></span>
+              <span><strong>Delete all resumes</strong><span className="mt-1 block text-sm text-muted">Removes your manual draft, generated resumes and all PDF versions. Uncheck to keep them or choose individual jobs.</span></span>
             </label>
             {!all && items.length > 0 && <div className="max-h-48 space-y-3 overflow-auto rounded-lg border border-line p-3">
               {items.map(item => <label key={item.id} className="flex cursor-pointer gap-2 text-sm">
