@@ -1,6 +1,6 @@
 import { userId, userEmail } from "@/lib/auth";
-import { getProfile, saveProfile } from "@/lib/store";
-import { Profile } from "@/lib/profile/types";
+import { getProfile, saveProfile, getSettings, saveSettings } from "@/lib/store";
+import { Profile, Settings } from "@/lib/profile/types";
 import { pdfToText, textToProfile } from "@/lib/profile/import";
 import { mergeProfiles } from "@/lib/profile/merge";
 import { seedAnswersFromProfile } from "@/lib/profile/seed";
@@ -56,4 +56,19 @@ export async function POST(req: Request) {
     }
   });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "private, no-store, no-transform" } });
+}
+
+// A fixed URL keeps country selection working when a release lands during an upload.
+export async function PATCH(req: Request) {
+  if (req.headers.get("sec-fetch-site") === "cross-site" || req.headers.get("x-search-country") !== "1") {
+    return new Response(null, { status: 403 });
+  }
+  const uid = await userId();
+  if (!uid) return new Response(null, { status: 401 });
+  const body = await req.json().catch(() => null);
+  const country = typeof body?.country === "string" ? body.country.trim() : "";
+  if (!country || country.length > 60) return new Response(null, { status: 400 });
+  const current = Settings.parse(await getSettings(uid) ?? {});
+  await saveSettings(uid, { ...current, searchCountry: country });
+  return Response.json({ country });
 }
