@@ -78,7 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Suspense fallback={<NavLink href="/notifications" icon={<Bell size={16} />}>Notifications</NavLink>}><NotificationsLink uid={uid} /></Suspense>
           <div className="eyebrow mt-6 px-2.5 pb-1.5 !text-faint">About you</div>
           <Suspense fallback={<NavLink href="/profile" icon={<UserRound size={16} />}>Profile</NavLink>}><ProfileLink uid={uid} /></Suspense>
-          <NavLink href="/profile/resume" icon={<FileText size={16} />} isNew>Resume editor</NavLink>
+          <NavLink href="/profile/resume" icon={<FileText size={16} />} isNew>Resume</NavLink>
           <NavLink href="/answers" icon={<ListChecks size={16} />}>Answers</NavLink>
           <RunnerNavLink />
           <NavLink href="/connect" icon={<Plug size={16} />}>Connect</NavLink>
@@ -133,7 +133,7 @@ async function ResumeBanner({ uid }: { uid: string }) {
   return (
     <>
     <ResumeWelcome uid={uid} />
-    <HideOn path="/profile">
+    <HideOn path="/profile"><HideOn path="/profile/resume">
       <div className="relative mx-auto mt-6 max-w-[1280px] px-5 md:px-8">
         <div className="panel flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:px-5">
           <div className="flex items-start gap-3">
@@ -143,7 +143,7 @@ async function ResumeBanner({ uid }: { uid: string }) {
           <OpenResumeUpload className="btn-primary h-9 shrink-0" />
         </div>
       </div>
-    </HideOn>
+    </HideOn></HideOn>
     </>
   );
 }
