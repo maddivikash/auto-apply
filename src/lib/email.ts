@@ -79,8 +79,8 @@ export async function sendTestEmail(to: string): Promise<{ ok: true; id: string 
 export async function emailReferralReward(to: string, referred: string) {
   if (!process.env.RESEND_API_KEY || !to) throw new Error("Referral email is not configured");
   const result = await new Resend(process.env.RESEND_API_KEY).emails.send({
-    from: FROM, to, subject: "You earned 10 extra applications 🎉",
-    html: wrap("You earned 10 extra applications", `<p>Great news! A friend joined Lazy Apply using your invite.</p><p>We’ve added <b>10 extra applications</b> to your account.</p><p><a href="https://lazyapply.online/refer">View your application balance</a></p>`)
+    from: "Lazy Apply <reminder@lazyapply.online>", to, subject: "Congratulations! You earned 10 free applications 🎉",
+    html: wrap("You earned 10 extra applications", `<div style="background:#f1f8f6;border-radius:16px;padding:24px"><p style="margin:0;color:#136b5d;font-size:32px;font-weight:700">+10 free applications</p><p>Congratulations! A friend joined Lazy Apply using your invite. Your credits are ready to use.</p><a style="display:inline-block;padding:12px 18px;background:#14695c;color:white;border-radius:9px;text-decoration:none" href="https://lazyapply.online/refer">View my balance</a></div>`)
   }, { idempotencyKey: `referral/${referred}` });
   if (result.error) throw new Error(result.error.message);
 }
