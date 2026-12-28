@@ -9,7 +9,7 @@ const lines = (a: string[]) => a.join("\n");
 const unlines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 /** Structured editor. Bullets are one per line, which is how people already write resumes. */
-export function ProfileEditor({ initial }: { initial: Profile }) {
+export function ProfileEditor({ initial, contactOnly = false }: { initial: Profile; contactOnly?: boolean }) {
   const [p, setP] = useState<Profile>(initial);
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   const setRole = (i: number, patch: Partial<Role>) => set("roles", p.roles.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -30,15 +30,15 @@ export function ProfileEditor({ initial }: { initial: Profile }) {
   const show = (id: SectionId) => (tab === id ? "" : "hidden");
 
   return (
-    <form action={saveProfileAction} className="grid gap-5 lg:grid-cols-[200px_1fr] lg:items-start">
+    <form action={saveProfileAction} className={contactOnly ? "max-w-3xl" : "grid gap-5 lg:grid-cols-[200px_1fr] lg:items-start"}>
       <input type="hidden" name="profile" value={JSON.stringify(p)} readOnly />
-      <nav aria-label="Profile sections" className="-mx-5 flex gap-1 overflow-x-auto px-5 lg:sticky lg:top-8 lg:mx-0 lg:flex-col lg:px-0">
+      {!contactOnly && <nav aria-label="Profile sections" className="-mx-5 flex gap-1 overflow-x-auto px-5 lg:sticky lg:top-8 lg:mx-0 lg:flex-col lg:px-0">
         {sections.map(([id, label, count]) => (
           <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex shrink-0 items-center justify-between gap-3 rounded-[var(--radius-ctl)] px-3 py-2 text-left text-[13.5px] transition-colors ${tab === id ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2/60 hover:text-fg"}`}>
             <span>{label}</span><span className="tabular-nums text-[12px] text-faint">{count}</span>
           </button>
         ))}
-      </nav>
+      </nav>}
       <div className="min-w-0 space-y-5">
       <Section title="Contact" className={show("contact")}>
         <div className="grid gap-3 md:grid-cols-2">
@@ -46,7 +46,7 @@ export function ProfileEditor({ initial }: { initial: Profile }) {
             <label key={k} className="text-[13px]"><span className="text-muted">{k[0].toUpperCase() + k.slice(1)}</span><input className="field mt-1.5" value={p[k]} onChange={(e) => set(k, e.target.value)} /></label>
           ))}
           <label className="text-[13px]"><span className="text-muted">Gender {!p.gender && <span className="text-danger">required</span>}</span>
-            <select className="field mt-1.5" required value={p.gender} onChange={(e) => set("gender", e.target.value)}>
+            <select className="field mt-1.5" required={tab === "contact"} value={p.gender} onChange={(e) => set("gender", e.target.value)}>
               <option value="">Choose</option>
               {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
@@ -54,7 +54,7 @@ export function ProfileEditor({ initial }: { initial: Profile }) {
           </label>
         </div>
       </Section>
-      <Section title="Education" className={show("education")}>
+      {!contactOnly && <><Section title="Education" className={show("education")}>
         {p.education.map((e, i) => (
           <div key={i} className="grid gap-3 md:grid-cols-2">
             {(["school", "place", "degree", "dates", "gpa"] as const).map((k) => (
@@ -96,6 +96,7 @@ export function ProfileEditor({ initial }: { initial: Profile }) {
           <label className="text-[13px]"><span className="text-muted">Coursework</span><textarea className="field mt-1.5 text-[12.5px]" rows={4} defaultValue={lines(p.coursework)} onBlur={(e) => set("coursework", unlines(e.target.value))} /></label>
         </div>
       </Section>
+      </>}
       <div className="sticky bottom-4 flex items-center justify-end gap-3"><SubmitButton pending="Saving" className="btn-primary lift">Save profile</SubmitButton></div>
       </div>
     </form>
