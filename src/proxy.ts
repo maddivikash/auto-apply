@@ -27,6 +27,14 @@ export default preview ? () => NextResponse.next() : clerkMiddleware(async (auth
   }
   if (preview) return;
   if (!isPublic(req)) await auth.protect();
+  // Sign-in preserves the query string. Restore the requested section after authentication.
+  const focus = req.nextUrl.searchParams.get("focus");
+  if (req.method === "GET" && /^\/a\/[\w-]+$/.test(req.nextUrl.pathname) && (focus === "answers" || focus === "top-code")) {
+    const target = new URL(req.url);
+    target.searchParams.delete("focus");
+    target.hash = focus;
+    return NextResponse.redirect(target);
+  }
 }, { signInUrl: "/sign-in", signUpUrl: "/sign-up" });
 
 export const config = {
