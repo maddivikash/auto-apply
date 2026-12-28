@@ -1,4 +1,5 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser, clerkClient } from "@clerk/nextjs/server";
+import { emailReferralReward } from "@/lib/email";
 import { eligibleReferral, parseReferralCookie } from "@/lib/referral";
 import { grantReferral } from "@/lib/docs";
 import { cookies } from "next/headers";
@@ -7,6 +8,7 @@ import { applicationBalance } from "@/lib/docs";
 import { FREE_APPLICATIONS } from "@/lib/plans";
 import { accountPlans } from "@/lib/billing";
 import { ResumeWelcome } from "@/components/resume-welcome";
+import { OpenResumeUpload } from "@/components/open-resume-upload";
 import { RunnerPrompt } from "@/components/runner-prompt";
 import { waitState } from "@/lib/runner-wait";
 import { runnerSeen } from "@/lib/runner-link";
@@ -16,7 +18,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
-import { Bell, CheckCircle2, Gift, LayoutList, LayoutTemplate, ListChecks, Plug, Search, UserRound } from "lucide-react";
+import { Bell, CheckCircle2, FileText, Gift, LayoutList, LayoutTemplate, ListChecks, Plug, Search, UserRound } from "lucide-react";
 import { userId } from "@/lib/auth";
 import { getProfile, getSettings, listNotifications } from "@/lib/store";
 
@@ -38,7 +40,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     try {
       const user = await currentUser();
       if (user && eligibleReferral(referral.referrer, referral.visited, { id: uid, createdAt: user.createdAt, verified: user.emailAddresses.some(e => e.verification?.status === "verified") })) {
-        await grantReferral(referral.referrer, uid);
+        const granted = await grantReferral(referral.referrer, uid);
+        if (granted) after(async () => {
+          try {
+            const owner = await (await clerkClient()).users.getUser(referral.referrer);
+            const email = owner.emailAddresses.find(e => e.id === owner.primaryEmailAddressId && e.verification?.status === "verified")?.emailAddress;
+            if (email) await emailReferralReward(email, uid);
+          } catch (error) { console.error("Referral reward email failed", error); }
+        });
       }
     } catch (e) { console.error("referral verification failed", e); }
   }
@@ -69,6 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Suspense fallback={<NavLink href="/notifications" icon={<Bell size={16} />}>Notifications</NavLink>}><NotificationsLink uid={uid} /></Suspense>
           <div className="eyebrow mt-6 px-2.5 pb-1.5 !text-faint">About you</div>
           <Suspense fallback={<NavLink href="/profile" icon={<UserRound size={16} />}>Profile</NavLink>}><ProfileLink uid={uid} /></Suspense>
+          <NavLink href="/profile/resume" icon={<FileText size={16} />} isNew>Resume editor</NavLink>
           <NavLink href="/answers" icon={<ListChecks size={16} />}>Answers</NavLink>
           <RunnerNavLink />
           <NavLink href="/connect" icon={<Plug size={16} />}>Connect</NavLink>
@@ -79,21 +89,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               { id: "chatgpt", label: "ChatGPT", icon: "openai" },
               { id: "cursor", label: "Cursor", icon: "cursor" },
             ].map(({ id, label, icon }) => (
-              <a key={id} href={`/connect?assistant=${id}#assistant-${id}`} aria-label={`${label} setup guide`} className="flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <Link key={id} href={`/connect?assistant=${id}#assistant-${id}`} aria-label={`${label} setup guide`} className="flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 <Image src={`/connect-icons/${icon}.svg`} alt="" width={15} height={15} />
                 <span>{label}</span>
-              </a>
+              </Link>
             ))}
           </div>
           <NavLink href="/refer" icon={<Gift size={16} />}>Refer a friend</NavLink>
         </nav>
         <div className="mt-auto px-2 pb-3 text-[12px] text-muted"><span className="font-semibold text-fg">{remaining}</span> applications left <span className="text-faint">· {balance.used} used</span></div>
-        <div className="flex items-center gap-3 rounded-[var(--radius-ctl)] px-2 py-2 text-[13px] text-muted">{account}<span>Account</span></div>
+        <div className="relative rounded-[var(--radius-ctl)] text-[13px] text-muted hover:bg-surface focus-within:ring-2 focus-within:ring-accent [&_button]:!flex [&_button]:!w-full [&_button]:!justify-start [&_button]:!rounded-lg [&_button]:!p-2 [&>div]:!w-full [&_.cl-userButtonBox]:!w-full">
+          {account}<span className="pointer-events-none absolute left-12 top-1/2 -translate-y-1/2">Account</span>
+        </div>
       </aside>
       <div className="relative min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex flex-wrap gap-2 items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
           {brand}
-          <nav className="flex flex-wrap items-center gap-4 text-[13px]"><span className="text-muted">{remaining} left</span><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/answers" className="text-muted">Answers</Link><Link href="/refer" className="text-muted">Refer</Link>{account}</nav>
+          <nav className="flex flex-wrap items-center gap-4 text-[13px]"><span className="text-muted">{remaining} left</span><Link href="/notifications" className="text-muted">Alerts<Suspense fallback={null}><UnreadCount uid={uid} /></Suspense></Link><Link href="/profile" className="text-muted">Profile</Link><Link href="/profile/resume" className="text-muted">Resume <span className="text-accent">New</span></Link><Link href="/answers" className="text-muted">Answers</Link><Link href="/refer" className="text-muted">Refer</Link>{account}</nav>
         </header>
         <Suspense fallback={null}><ResumeBanner uid={uid} /></Suspense>
         <main className="relative mx-auto max-w-[1280px] px-5 py-8 md:px-8 md:py-10">{children}</main>
@@ -128,7 +140,7 @@ async function ResumeBanner({ uid }: { uid: string }) {
             <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
             <div><div className="text-[14px] font-medium">Start with your resume</div><p className="mt-0.5 text-[13px] text-muted">Upload the PDF you already have. It becomes your profile, and every tailored resume after that is written only from what it contains.</p></div>
           </div>
-          <Link href="/profile#import" className="btn-primary h-9 shrink-0">Upload resume</Link>
+          <OpenResumeUpload className="btn-primary h-9 shrink-0" />
         </div>
       </div>
     </HideOn>
