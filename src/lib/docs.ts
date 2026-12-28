@@ -360,8 +360,14 @@ export async function referralOwner(code: string): Promise<string | null> {
 /** One durable claim per new account; the primary key makes simultaneous redemption idempotent. */
 export async function grantReferral(referrer: string, referred: string) {
   if (backend() !== "turso") throw new Error("Referrals require Turso");
-  if (referrer === referred || !/^[\w-]+$/.test(referrer) || !/^[\w-]+$/.test(referred)) return;
-  await turso([{ sql: "INSERT OR IGNORE INTO docs(path,body,updated_at) VALUES (?, ?, datetime('now'))", args: [arg("referrals/claims/" + referred), arg(JSON.stringify(referrer))] }]);
+  if (referrer === referred || !/^[\w-]+$/.test(referrer) || !/^[\w-]+$/.test(referred)) return false;
+  const now = new Date().toISOString();
+  const note = { id: "referral-" + referred, userId: referrer, createdAt: now, kind: "info", title: "You earned 10 extra applications", body: "A friend joined using your invite. Your 10 additional applications are ready to use.", read: false };
+  const [rows] = await turso([{ sql: `INSERT OR IGNORE INTO docs(path,body,updated_at) VALUES (?, ?, ?) RETURNING path`, args: [arg("referrals/claims/" + referred), arg(JSON.stringify(referrer)), arg(now)] }]);
+  await turso([{ sql: `INSERT OR IGNORE INTO docs(path,body,updated_at)
+    SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM docs WHERE path=? AND body=?)`,
+    args: [arg(`users/${referrer}/notifications/${note.id}.json`), arg(JSON.stringify(note)), arg(now), arg("referrals/claims/" + referred), arg(JSON.stringify(referrer))] }]);
+  return rows.length > 0;
 }
 
 export async function applicationBalance(uid: string) {
