@@ -17,7 +17,7 @@ assert(eligible(now-DAY,old,now) && !eligible(now-DAY+1,old,now));
 assert.equal(choose(now,old,null,[],0,"",new Map())?.key,"upload");
 assert.equal(pick([])?.key,"first");
 const answers = app("ready",{questions:[{needsHuman:true,required:true,label:"Notice period"}]});
-assert(pick([answers])?.url.endsWith("/a/abc#answers"));
+assert(pick([answers])?.url.endsWith("/a/abc?focus=answers#answers"));
 assert.equal(pick([app("ready")])?.key,"review-abc");
 assert.equal(pick([app("filled")])?.key,"submit-abc");
 assert(pick([app("code_required")])?.url.endsWith("#top-code"));
