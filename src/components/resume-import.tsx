@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { countries } from "@/lib/jobs/countries";
-import { setSearchCountryAction } from "@/app/actions";
-import { SubmitButton } from "./submit-button";
+import { SearchProgress } from "@/app/(app)/discover/loading";
+
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Check, FileText, FolderOpen, BriefcaseBusiness, GraduationCap, ScanText, Save } from "lucide-react";
 
@@ -99,9 +99,9 @@ export function ResumeImport({ children, className, onBusy, onSaved, onReview, r
   }
   if (progress?.stage === "saved" && reviewAfterSave) return <div className="rounded-lg bg-go-soft p-4 text-sm text-go" role="status">Import saved. Open Application details to review your changes. <button type="button" className="ml-2 underline" onClick={() => setProgress(undefined)}>Import another resume</button></div>;
   if (progress?.stage === "saved") return (
-    <form action={setSearchCountryAction} className="mt-5 grid gap-3">
+    <CountryForm fromResume onReview={onReview} onBusy={onBusy} className="mt-5 grid gap-3">
       {!onSaved && <h2 className="text-xl font-semibold tracking-tight">Select your country to see relevant job matches</h2>}
-      <input type="hidden" name="from" value="resume" />
+
       <div className="rounded-lg bg-go-soft px-4 py-3 text-sm text-go" role="status">
         <div className="flex items-center gap-2 font-semibold"><Check size={16} /> Profile saved</div>
         <p className="mt-1">{progress.detail}</p>
@@ -112,10 +112,10 @@ export function ResumeImport({ children, className, onBusy, onSaved, onReview, r
           {countries.map(country => <option key={country} value={country}>{country}</option>)}
         </select>
       </label>
-      <p className="text-xs leading-5 text-muted">We’ll match your resume with jobs in your selected country and remote roles open worldwide.</p>
-      <SubmitButton pending="Finding your best matches…">Show my top matches</SubmitButton>
+      <p className="text-xs leading-5 text-muted">We’ll look for jobs in your selected country.</p>
+      <button type="submit" className="btn-primary">Show my top matches</button>
       <Link href="/profile" className="btn-quiet" onClick={() => onReview ? onReview() : router.refresh()}>Review profile instead</Link>
-    </form>
+    </CountryForm>
   );
   return (
     <form className={className} onSubmit={submit} method="post" encType="multipart/form-data">
@@ -124,4 +124,48 @@ export function ResumeImport({ children, className, onBusy, onSaved, onReview, r
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
     </form>
   );
+}
+
+export function CountryForm({children, className, fromResume, onReview, onBusy}: {
+  children: ReactNode; className: string; fromResume?: boolean; onReview?: () => void; onBusy?: (busy:boolean) => void
+}) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState("");
+  async function choose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    const country = String(new FormData(event.currentTarget).get("country") || "").trim();
+    if (!country) return setFailure("Choose a country to continue.");
+    setFailure("");
+    setLoading(true);
+    onBusy?.(true);
+    try {
+      const response = await fetch("/api/profile/import", {
+        method: "PATCH", headers: { "Content-Type":"application/json", "x-search-country":"1" },
+        body: JSON.stringify({ country }), signal: AbortSignal.timeout(15000)
+      });
+      if (response.redirected || response.status === 401) {
+        router.push("/sign-in?redirect_url=" + encodeURIComponent("/discover?location=" + encodeURIComponent(country)));
+        return;
+      }
+      if (!response.ok || (await response.json()).country !== country) throw Error();
+      const params = new URLSearchParams({location:country});
+      if (fromResume) params.set("from","resume");
+      onBusy?.(false);
+      onReview?.();
+      router.push("/discover?" + params);
+    } catch {
+      setFailure("We couldn’t save your country. Please try again.");
+      setLoading(false);
+      onBusy?.(false);
+    }
+  }
+  return <>
+    {loading && (fromResume ? <SearchProgress matching /> : <p role="status">Loading jobs…</p>)}
+    <form onSubmit={choose} className={loading ? "hidden" : className}>
+      {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
+      {children}
+    </form>
+  </>;
 }
