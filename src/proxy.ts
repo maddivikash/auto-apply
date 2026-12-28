@@ -15,6 +15,9 @@ const isMachine = createRouteMatcher(["/api(.*)", "/mcp(.*)", "/.well-known(.*)"
 
 export default preview ? () => NextResponse.next() : clerkMiddleware(async (auth, req) => {
   // Retired personal aliases must not redirect people to the public site.
+  // Vercel cron calls the deployment hostname. The route also validates this secret.
+  if (req.nextUrl.pathname === "/api/internal/reminders" && process.env.CRON_SECRET &&
+      req.headers.get("authorization") === "Bearer " + process.env.CRON_SECRET) return NextResponse.next();
   if (req.nextUrl.hostname.endsWith(".vercel.app") && /vikash|maddi/i.test(req.nextUrl.hostname)) {
     return new NextResponse(null, { status: 410, headers: { "X-Robots-Tag": "noindex" } });
   }
