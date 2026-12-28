@@ -9,7 +9,7 @@ export default function Page() {
       <ClerkLoading>{loading}</ClerkLoading>
       <ClerkFailed><AuthCardSkeleton title="Sign in to Lazy Apply" failed /></ClerkFailed>
       <ClerkLoaded>
-        <SignIn fallback={loading} forceRedirectUrl="/dashboard" appearance={clerkAppearance} />
+        <SignIn fallback={loading} fallbackRedirectUrl="/dashboard" appearance={clerkAppearance} />
       </ClerkLoaded>
     </AuthShell>
   );
