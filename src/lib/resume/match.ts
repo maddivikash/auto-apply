@@ -61,7 +61,7 @@ export function jobTerms(jd: string, limit = 40, exclude: string[] = []): Map<st
   return new Map(weighted);
 }
 
-function scoreText(terms: Map<string, number>, text: string) {
+export function scoreText(terms: Map<string, number>, text: string) {
   const toks = tokens(text).filter((t) => !STOP.has(t)).map(stem);
   const set = new Set(toks);
   for (let i = 0; i < toks.length - 1; i++) set.add(`${toks[i]} ${toks[i + 1]}`);

@@ -14,7 +14,9 @@ import { withProfileFallback } from "@/lib/apply/answers";
 import { allCompanies, allListings, recentListings, rankListings, fieldsOf, JOB_FIELDS, type JobField } from "@/lib/jobs/boards";
 import { searchCountryForLocation } from "@/lib/jobs/countries";
 import type { Board } from "@/lib/jobs/fetch";
-import { addCompanyAction, setSearchCountryAction } from "../../actions";
+import { CountryForm } from "@/components/resume-import";
+import { shortlist } from "@/lib/jobs/shortlist";
+import { addCompanyAction } from "../../actions";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { AutoSubmitForm, FilterLink, FilterProvider, PendingRegion } from "@/components/auto-submit-form";
@@ -57,14 +59,14 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   let ranked = rankListings(recent, { profile, searchCountry: selected, strictCountry: true, query: q, location, limit: recent.length, boards: boards.length ? boards : undefined, field });
   // By time, not by text: boards write dates with different time-zone offsets.
   if (sort === "newest") ranked = [...ranked].sort((a, b) => (Date.parse(b.postedAt || "") || 0) - (Date.parse(a.postedAt || "") || 0));
-  const welcome = !!profile && sp.from === "resume";
-  const seen = new Set(welcome ? (await listApplications(uid)).map(a => a.url) : []);
-  const top = [];
-  if (welcome) for (const job of ranked) {
-    if (!job.fit?.recommend || job.fit.percent === null || seen.has(job.url)) continue;
-    seen.add(job.url);
-    top.push({ title: job.title, company: job.company, location: job.location, url: job.url, percent: job.fit.percent, hits: job.fit.hits.slice(0,3) });
-    if (top.length === 3) break;
+  const review = sp.from === "resume" && profile && sort === "match" && (!sp.page || sp.page === "1")
+    ? await shortlist(ranked, profile, known, new Set((await listApplications(uid)).map(a => a.url)))
+    : null;
+  const top = review?.top ?? [];
+  const detailed = new Map(top.map(job => [job.url, job]));
+  if (top.length) {
+    const byUrl = new Map(ranked.map(job => [job.url, job]));
+    ranked = [...top.map(job => byUrl.get(job.url)!), ...ranked.filter(job => !detailed.has(job.url))];
   }
   // The server action captures the exact offers shown, never an arbitrary posting from the client.
   const offered = top.map(job => job.url);
@@ -93,25 +95,25 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const toggleBoard = (b: Board) => { const set = new Set(boards); if (set.has(b)) set.delete(b); else set.add(b); const p = new URLSearchParams({ q, location, field: field ?? "", posted, sort }); if (set.size) p.set("board", [...set].join(",")); return `/discover?${p}`; };
   return (
     <FilterProvider>
-    {top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} />}
+    {sp.from === "resume" && top.length > 0 && <TopMatches jobs={top} enqueue={enqueue} />}
     <div className="space-y-8">
       <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Browse jobs"} description={`${ranked.length.toLocaleString()} open roles${selected ? " in " + selected : ""} across ${new Set(ranked.map(l => l.company)).size} companies. Updated every six hours. Browse and apply manually for free.`} />
 
       {profile && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-go-soft px-5 py-4">
         <div><h2 className="font-semibold">{sp.from === "resume" ? "Profile saved. Here are your matches." : "Your resume matches"}</h2>
-        <p className="mt-1 text-sm text-muted">Scores compare your closest past role, seniority and skills with the posting. Title only means there isn’t enough detail to score.</p></div>
+        <p className="mt-1 text-sm text-muted">{review && top.length ? `Reviewed ${review.reviewed} of ${review.attempted} shortlisted job descriptions. Showing the strongest matches first.` : review?.attempted ? "We couldn’t verify enough posting details. Browse the available roles below." : "Browse roles by title, location and skills."}</p></div>
         <Link className="btn-ghost h-9" href="/profile">Review profile</Link>
       </div>}
       {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Auto apply, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
       {needsCountry && (
-        <form action={setSearchCountryAction} className="flex flex-col gap-3 border border-line-strong bg-surface p-4 md:flex-row md:items-center md:px-5">
+        <CountryForm className="flex flex-col gap-3 border border-line-strong bg-surface p-4 md:flex-row md:items-center md:px-5">
           <div className="flex items-start gap-3 md:flex-1">
             <span className="mt-[3px] h-2 w-2 shrink-0 bg-accent" aria-hidden />
             <div><div className="text-[14px] font-medium">Which country do you want to work in?</div><p className="mt-0.5 text-[13px] text-muted">Choose a country for job recommendations. This won’t change your work authorization answers.</p></div>
           </div>
           <input name="country" placeholder="Country" className="field mono h-9 md:w-48" aria-label="Country" required />
-          <SubmitButton pending="Saving" className="btn-primary h-9">Show roles</SubmitButton>
-        </form>
+          <button type="submit" className="btn-primary h-9">Show roles</button>
+        </CountryForm>
       )}
       {/* Keyed by the active filters, so the boxes show them after Reset or Back instead of what was last typed. */}
       <AutoSubmitForm key={[field, q, location, posted, sort].join("|")} className="space-y-3">
@@ -164,7 +166,6 @@ export default async function Discover({ searchParams }: { searchParams: Promise
               <li key={`${l.board}/${l.token}/${l.id}`} className="grid gap-3 px-5 py-3.5 md:grid-cols-[1fr_auto_auto] md:items-center md:gap-5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
-                    {l.fit && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${(l.fit.percent ?? 0) >= 70 ? "bg-go-soft text-go" : "bg-surface-2 text-muted"}`}>{l.fit.percent === null ? "Title only" : `${l.fit.percent}% match`}</span>}
                     {l.company}, {l.title}
                   </div>
                   {l.fit && <p className="mt-1 text-xs text-muted">{[

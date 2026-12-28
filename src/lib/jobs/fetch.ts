@@ -108,7 +108,7 @@ async function resolveEmbeddedBoard(rawUrl: string): Promise<{ board: Board; com
   return undefined;
 }
 
-export async function fetchJob(rawUrl: string): Promise<JobPosting> {
+export async function fetchJob(rawUrl: string, signal?: AbortSignal): Promise<JobPosting> {
   let detected: { board: Board; company: string; jobId: string };
   try { detected = detectBoard(rawUrl); }
   catch (e) {
@@ -119,7 +119,7 @@ export async function fetchJob(rawUrl: string): Promise<JobPosting> {
   const { board, company, jobId } = detected;
 
   if (board === "greenhouse") {
-    const r = await fetch(`https://boards-api.greenhouse.io/v1/boards/${company}/jobs/${jobId}?questions=true`);
+    const r = await fetch(`https://boards-api.greenhouse.io/v1/boards/${company}/jobs/${jobId}?questions=true`, { signal });
     if (!r.ok) throw new Error(`Greenhouse API ${r.status} for ${company}/${jobId}`);
     const d = await r.json();
     const questions: JobQuestion[] = [...(d.questions || []), ...(d.location_questions || [])].map((q: any) => {
@@ -150,7 +150,7 @@ export async function fetchJob(rawUrl: string): Promise<JobPosting> {
   }
 
   if (board === "lever") {
-    const r = await fetch(`https://api.lever.co/v0/postings/${company}/${jobId}`);
+    const r = await fetch(`https://api.lever.co/v0/postings/${company}/${jobId}`, { signal });
     if (!r.ok) throw new Error(`Lever API ${r.status} for ${company}/${jobId}`);
     const d = await r.json();
     const lists = (d.lists || []).map((l: any) => `${l.text}\n${stripHtml(l.content)}`).join("\n\n");
@@ -167,7 +167,7 @@ export async function fetchJob(rawUrl: string): Promise<JobPosting> {
   }
 
   // ashby
-  const r = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${company}?includeCompensation=true`);
+  const r = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${company}?includeCompensation=true`, { signal });
   if (!r.ok) throw new Error(`Ashby API ${r.status} for ${company}`);
   const d = await r.json();
   const j = (d.jobs || []).find((x: any) => x.id === jobId);
