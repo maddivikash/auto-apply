@@ -14,6 +14,19 @@ import type { Profile, Settings } from "../profile/types";
 import type { JobQuestion } from "../jobs/fetch";
 import type { Application, QuestionState } from "../store";
 
+export const sampleEmail = (value?: string) => /@example\.(com|net|org)$/i.test(value?.trim() || "");
+export const realEmail = (value?: string) => !!value && !sampleEmail(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+/** Invalidate only the browser fill, preserving the application and its tailored resume. */
+export function refillContact(app: Application) {
+  if (app.status !== "filled" || app.submittedAt || !app.job || !app.resumePdfUrl) return;
+  app.status = "approved";
+  app.approvedAt = new Date().toISOString();
+  delete app.autoSubmitApproval;
+  delete app.filledScreenshotUrl;
+  delete app.reviewReason;
+}
+
 const httpsUrl = (u: string) => (u ? `https://${u.replace(/^https?:\/\//, "")}` : "");
 const or = (a: string | undefined, b: string | undefined) => (a && a.trim()) || b || "";
 
@@ -28,7 +41,7 @@ export function yearsFrom(starts: string[]): string {
 export function withProfileFallback(s: Settings, p: Profile | null | undefined, accountEmail?: string | null): Settings {
   if (!p) return accountEmail ? { ...s, email: or(s.email, accountEmail), notifyEmail: or(s.notifyEmail, accountEmail) } : s;
   const [first, ...rest] = p.name.trim().split(/\s+/);
-  const email = or(s.email, p.email || accountEmail || "");
+  const email = sampleEmail(s.email) && realEmail(p.email) ? p.email.trim() : or(s.email, p.email || accountEmail || "");
   return {
     ...s,
     firstName: or(s.firstName, first),
@@ -66,10 +79,19 @@ export function questionStates(questions: JobQuestion[], settings: Settings, job
  * so callers can decide whether to persist.
  */
 export function refreshAnswers(app: Application, settings: Settings, bank?: AnswerBank): boolean {
-  if (!ANSWERS_MATTER(app)) return false;
+  if (!ANSWERS_MATTER(app) || app.submittedAt) return false;
   let changed = false;
+  let contactChanged = false;
   for (const q of app.questions) {
-    const staleSampleEmail = /e-?mail/i.test(q.label) && /@example\.(com|net|org)$/i.test(q.answer?.trim() || "") && !!settings.email && !/@example\.(com|net|org)$/i.test(settings.email.trim());
+    const staleSampleEmail = /e-?mail/i.test(q.label) && sampleEmail(q.answer) && realEmail(settings.email);
+    if (staleSampleEmail && !q.options?.length && q.type !== "file") {
+      q.answer = settings.email.trim();
+      q.source = "profile";
+      q.needsHuman = false;
+      delete q.fromDraft;
+      changed = contactChanged = true;
+      continue;
+    }
     if ((q.source === "user" || q.source === "ai") && q.answer && !staleSampleEmail) continue;
     // Explicit country-specific answers override inferred work eligibility.
     const saved = bank && bankAnswer(bank, q, app.job?.company, app.job?.location);
@@ -82,12 +104,14 @@ export function refreshAnswers(app: Application, settings: Settings, bank?: Answ
     const extraUpload = q.type === "file" && q.required && !/resume|\bcv\b|cover letter/i.test(q.label);
     const human = extraUpload || (q.type !== "file" && !a && (needsHuman(q.label, q.type) || q.required));
     if (q.answer !== a?.value || q.source !== a?.source || q.needsHuman !== human) {
+      if (q.answer !== a?.value && /^(?:e-?mail|phone|first name|last name|full name|name)\b/i.test(q.label.trim())) contactChanged = true;
       q.answer = a?.value;
       q.source = a?.source;
       q.needsHuman = human;
       changed = true;
     }
   }
+  if (contactChanged && realEmail(settings.email)) refillContact(app);
   return changed;
 }
 
