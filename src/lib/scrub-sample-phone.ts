@@ -5,6 +5,8 @@
  * form answers on applications, rendered resume PDFs), it is replaced with the account's own phone,
  * or with a fictional one when the account's phone is itself being removed.
  */
+import { getApplication } from "./store";
+import { refillContact } from "./apply/answers";
 import { getDoc, putDoc } from "./docs";
 import { getProfile, getSettings, listApplications, saveApplication, saveProfile, saveSettings } from "./store";
 import { getBank, saveBank } from "./apply/bank";
@@ -65,7 +67,7 @@ export async function scrubSamplePhone(uid: string): Promise<number> {
 
 /** Re-render both resume versions of every application that has not been submitted yet. */
 export async function rerenderOpenResumes(uid: string, apps: Application[], profile: Profile, fallbackTemplate: Settings["resumeTemplate"]): Promise<number> {
-  const open = apps.filter((a) => a.variants && a.job && !["submitted", "unsupported", "submit_requested"].includes(a.status));
+  const open = apps.filter((a) => a.job && (a.variants || a.resume) && !a.submittedAt && ["ready", "approved", "filled", "failed"].includes(a.status));
   if (!open.length) return 0;
   let browser: Awaited<ReturnType<typeof launchBrowser>> | null = null;
   const shared = async () => { browser ??= await launchBrowser(); return new Proxy(browser, { get: (t, k) => (k === "close" ? async () => {} : Reflect.get(t, k as keyof typeof t)) }); };
@@ -74,14 +76,24 @@ export async function rerenderOpenResumes(uid: string, apps: Application[], prof
     for (const a of open) {
       const who = resumeProfileFor(profile, a.job!.title, a.jobDescription || a.job!.descriptionPreview || "");
       const stamp = Date.now().toString(36);
-      for (const k of ["tailored", "full"] as const) {
+      if (!a.variants && a.resume) {
+        const r = await renderPdf(a.resume, who, shared, a.template ?? fallbackTemplate);
+        a.resumePdfUrl = await saveFile(`users/${uid}/resumes/${a.id}-contact-${stamp}.pdf`, r.pdf, "application/pdf");
+        a.scale = r.scale; a.trims = r.trims;
+      }
+      if (a.variants) for (const k of ["tailored", "full"] as const) {
         const v = a.variants![k];
         const r = await renderPdf(v.resume, who, shared, a.template ?? fallbackTemplate);
         v.pdfUrl = await saveFile(`users/${uid}/resumes/${a.id}-${k}-${stamp}.pdf`, r.pdf, "application/pdf");
         v.scale = r.scale; v.trims = r.trims;
       }
       const choice = a.resumeChoice || "tailored";
-      a.resumePdfUrl = a.variants![choice].pdfUrl; a.scale = a.variants![choice].scale; a.trims = a.variants![choice].trims;
+      if (a.variants) {
+        a.resumePdfUrl = a.variants[choice].pdfUrl; a.scale = a.variants[choice].scale; a.trims = a.variants[choice].trims;
+      }
+      const latest = await getApplication(uid, a.id);
+      if (!latest || latest.status !== a.status || latest.updatedAt !== a.updatedAt || latest.submittedAt) continue;
+      refillContact(a);
       await saveApplication(a); n++;
     }
   } finally { await (browser as Awaited<ReturnType<typeof launchBrowser>> | null)?.close().catch(() => {}); }
