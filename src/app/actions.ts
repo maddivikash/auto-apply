@@ -319,6 +319,24 @@ export async function saveSettingsAction(formData: FormData) {
   const next: Record<string, string> = {};
   for (const key of Object.keys(Settings.shape)) { const v = formData.get(key); if (typeof v === "string") next[key] = v.trim(); }
   const saved = Settings.parse({ ...current, ...next });
+  const { profile, known } = await persistSettings(userId, current, saved);
+  const gaps = answerGaps(known);
+  redirect(gaps.length || !profile ? `/answers?saved=1${gaps.length ? `&missing=${encodeURIComponent(gaps.join(", "))}` : ""}` : "/discover?from=answers");
+}
+
+export async function correctApplicationEmail(id: string, address: string): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const email = address.trim();
+  if (!realEmail(email)) return { ok: false, error: "Enter a valid email that you check." };
+  const [app, profile, settings] = await Promise.all([getApplication(userId, id), getProfile(userId), getSettings(userId)]);
+  const current = Settings.parse(settings ?? {});
+  if (!app || app.submittedAt || app.status === "submitted" || !sampleEmail(withProfileFallback(current, profile).email))
+    return { ok: false, error: "Your application changed. Refresh to check the current email." };
+  await persistSettings(userId, current, Settings.parse({ ...current, email }));
+  return { ok: true };
+}
+
+async function persistSettings(userId: string, current: Settings, saved: Settings) {
   let profile = await getProfile(userId);
   if (profile && realEmail(saved.email) && (sampleEmail(profile.email) || sampleEmail(current.email) || !profile.email)) {
     const name = [saved.firstName, saved.lastName].filter(Boolean).join(" ");
@@ -330,9 +348,7 @@ export async function saveSettingsAction(formData: FormData) {
   await saveSettings(userId, { ...saved, email: known.email });
   await refreshOpenApplications(userId, known);
   revalidatePath("/", "layout");
-  // With the essentials answered there is nothing left to set up: go find roles.
-  const gaps = answerGaps(known);
-  redirect(gaps.length || !profile ? `/answers?saved=1${gaps.length ? `&missing=${encodeURIComponent(gaps.join(", "))}` : ""}` : "/discover?from=answers");
+  return { profile, known };
 }
 
 export async function rotateRunnerTokenAction(): Promise<ActionResult> {
