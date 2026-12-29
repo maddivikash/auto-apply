@@ -21,7 +21,7 @@ export default async function ReferPage() {
           <ol className="mt-3 list-decimal space-y-2 pl-5">
             <li>Copy your personal invite link and share it with a friend.</li>
             <li>Your friend opens the link, creates a new account, and verifies their email.</li>
-            <li>We automatically add 10 application credits to your account. Each new account can be referred once.</li>
+            <li>You earn 10 applications for a first-time signup. Deleting and recreating an account does not earn another reward.</li>
           </ol>
           <p className="mt-3">Your friend should complete sign-up in the same browser where they opened your link.</p>
         </div>
