@@ -14,8 +14,8 @@ import type { Profile, Settings } from "../profile/types";
 import type { JobQuestion } from "../jobs/fetch";
 import type { Application, QuestionState } from "../store";
 
-export const sampleEmail = (value?: string) => /@example\.(com|net|org)$/i.test(value?.trim() || "");
-export const realEmail = (value?: string) => !!value && !sampleEmail(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+import { realEmail, sampleEmail } from "../onboarding";
+export { realEmail, sampleEmail };
 
 /** Invalidate only the browser fill, preserving the application and its tailored resume. */
 export function refillContact(app: Application) {

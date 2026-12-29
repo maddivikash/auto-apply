@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { realEmail, sampleEmail } from "@/lib/onboarding";
+import { EmailHint } from "./answer-field";
 import type { Profile, Role, Project } from "@/lib/profile/types";
 import { saveProfileAction } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
@@ -17,6 +19,7 @@ export function ProfileEditor({ initial, contactOnly = false }: { initial: Profi
   const roleBullets = (r: Role) => lines(r.bullets.map((b) => b.text));
   const parseRoleBullets = (s: string, r: Role) => unlines(s).map((text, i) => ({ id: r.bullets[i]?.id || `b${i}`, tags: r.bullets[i]?.tags || [], text }));
 
+  const needsEmail = !realEmail(p.email);
   const sections = [
     ["contact", "Contact", 7],
     ["education", "Education", p.education.length],
@@ -43,6 +46,14 @@ export function ProfileEditor({ initial, contactOnly = false }: { initial: Profi
       <Section title="Contact" className={show("contact")}>
         <div className="grid gap-3 md:grid-cols-2">
           {(["name", "email", "phone", "location", "linkedin", "github", "website"] as const).map((k) => (
+            k === "email" ? <label key={k} className="text-[13px]">
+              <span className={needsEmail ? "font-medium text-danger" : "text-muted"}>Email{needsEmail && " · Action required"}</span>
+              <input id="application-email" type="email" autoComplete="email" aria-invalid={needsEmail}
+                className={`field mt-1.5 ${needsEmail ? "!border-danger bg-danger-soft/40" : ""}`}
+                value={p.email} onChange={e => set("email", e.target.value)} />
+              {needsEmail ? <EmailHint value={p.email} /> : sampleEmail(initial.email) &&
+                <span className="mt-1 block text-xs text-muted">Save profile once to update Answers and pending applications.</span>}
+            </label> :
             <label key={k} className="text-[13px]"><span className="text-muted">{k === "linkedin" ? "LinkedIn" : k === "github" ? "GitHub" : k[0].toUpperCase() + k.slice(1)}</span><input className="field mt-1.5" value={p[k]} onChange={(e) => set(k, e.target.value)} /></label>
           ))}
           <label className="text-[13px]"><span className="text-muted">Gender {!p.gender && <span className="text-danger">required</span>}</span>

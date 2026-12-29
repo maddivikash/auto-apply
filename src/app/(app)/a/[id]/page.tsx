@@ -6,7 +6,9 @@ import { singleJobCountry } from "@/lib/defaults";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Camera, Check, PenLine } from "lucide-react";
-import { requireUserId } from "@/lib/auth";
+import { FixEmail } from "@/components/answer-field";
+import { realEmail, sampleEmail } from "@/lib/onboarding";
+import { requireUserId, userEmail } from "@/lib/auth";
 import { fileHref, getApplication, getProfile, getSettings, saveApplication, type Application, type QuestionState } from "@/lib/store";
 import { Settings } from "@/lib/profile/types";
 import { requireAnswers } from "@/lib/store";
@@ -60,6 +62,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
   const known = withProfileFallback(Settings.parse(settings ?? {}), profile);
   if (refreshAnswers(app, known, bank)) { requireAnswers(app); await saveApplication(app); }
   const sample = app.status !== "submitted" && sampleContact(app, known.email);
+  const fixEmail = sample && sampleEmail(known.email);
+  const suggestion = fixEmail ? await userEmail().catch(() => null) : null;
   const answerCountry = singleJobCountry(app.job?.location);
   const waitingForCode = app.status === "code_required" && !app.verificationCode;
   const busy = IN_PROGRESS.includes(app.status) || (app.status === "code_required" && !!app.verificationCode);
@@ -77,7 +81,9 @@ export default async function ApplicationPage({ params, searchParams }: { params
   return (
     <div className="space-y-8">
       {repeatedFailure(app) && <ApplicationFallback postings={[{id:app.id, url:app.url, title:app.job ? app.job.company + ", " + app.job.title : app.url}]} />}
-      {sample && <Notice tone="signal">A sample email is still on file. Save your application email in <Link href="/profile" className="underline">Profile</Link> or <Link href="/answers" className="underline">Answers</Link> to continue.</Notice>}
+      {sample && <Notice tone="signal">{fixEmail
+        ? <FixEmail id={app.id} sample={known.email} suggested={suggestion && realEmail(suggestion) ? suggestion : ""} />
+        : <>An email answer still contains a sample address. Review the email field under your application answers below.</>}</Notice>}
       <AutoRefresh seconds={busy ? 5 : 15} />
       <div>
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-fg"><ArrowLeft size={14} /> Applications</Link>
@@ -89,7 +95,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
           {/* The next thing to do sits at the top, not only in the Submission steps at the bottom. */}
           <div className="flex flex-wrap items-center gap-2.5">
             {repeatedFailure(app) ? <span className="pill bg-signal-soft text-signal">Auto apply paused</span>
-              : sample ? <span className="pill bg-signal-soft text-signal">Update contact details</span>
+              : sample ? <span className="pill bg-signal-soft text-signal">Replace sample email</span>
               : <StatusBadge status={app.status} needsDetails={blocked} />}
             {app.status === "ready" && requiredOpen.length > 0 && <a href="#answers" className="btn-ghost h-9">Answer {requiredOpen.length} required question{requiredOpen.length > 1 ? "s" : ""}</a>}
             {!sample && app.status === "ready" && !requiredOpen.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go h-9">Fill and submit</ActionButton>}
