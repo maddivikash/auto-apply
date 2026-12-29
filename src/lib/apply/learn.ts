@@ -1,7 +1,8 @@
 import { singleJobCountry } from "../defaults";
 import { listApplications, saveAnsweredApplication, type Application } from "../store";
 import type { Settings } from "../profile/types";
-import { ANSWERS_MATTER, refreshAnswers } from "./answers";
+import { sampleContact } from "./attempts";
+import { ANSWERS_MATTER, realEmail, refreshAnswers } from "./answers";
 import { getBank, recordAnswers, saveBank, type AnswerBank } from "./bank";
 
 /**
@@ -21,5 +22,6 @@ export async function refreshOpenWithBank(userId: string, settings: Settings, ba
   const b = bank ?? (await getBank(userId));
   const apps = (await listApplications(userId)).filter((a) => ANSWERS_MATTER(a) && a.id !== skipId &&
     (!country || singleJobCountry(a.job?.location) === country));
-  await Promise.all(apps.filter((a) => refreshAnswers(a, settings, b)).map((a) => saveAnsweredApplication(a)));
+  await Promise.all(apps.filter((a) => refreshAnswers(a, settings, b) ||
+    (a.status === "ready" && a.autoAfterAnswers && realEmail(settings.email) && !sampleContact(a, settings.email) && !a.questions.some(q => q.required && q.needsHuman))).map((a) => saveAnsweredApplication(a)));
 }
