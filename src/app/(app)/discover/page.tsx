@@ -99,11 +99,6 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     <div className="space-y-8">
       <PageHeader title={sp.from === "resume" ? "Your top job matches" : "Browse jobs"} description={`${ranked.length.toLocaleString()} open roles${selected ? " in " + selected : ""} across ${new Set(ranked.map(l => l.company)).size} companies. Updated every six hours. Browse and apply manually for free.`} />
 
-      {profile && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-go-soft px-5 py-4">
-        <div><h2 className="font-semibold">{sp.from === "resume" ? "Profile saved. Here are your matches." : "Your resume matches"}</h2>
-        <p className="mt-1 text-sm text-muted">{review && top.length ? `Reviewed ${review.reviewed} of ${review.attempted} shortlisted job descriptions. Showing the strongest matches first.` : review?.attempted ? "We couldn’t verify enough posting details. Browse the available roles below." : "Browse roles by title, location and skills."}</p></div>
-        <Link className="btn-ghost h-9" href="/profile">Review profile</Link>
-      </div>}
       {sp.from === "answers" && <p className="rounded-[var(--radius-ctl)] bg-go-soft px-4 py-3 text-[13.5px]"><span className="font-medium text-go">You are set up.</span> Pick a role below and press Auto apply, or paste any Greenhouse, Lever or Ashby link on Applications.</p>}
       {needsCountry && (
         <CountryForm className="flex flex-col gap-3 border border-line-strong bg-surface p-4 md:flex-row md:items-center md:px-5">
