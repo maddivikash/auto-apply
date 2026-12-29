@@ -150,7 +150,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </div>
                     <StageTrack status={a.status} needsDetails={open > 0} compact />
                     {repeatedFailure(a) ? <span className="pill bg-signal-soft text-signal">Apply manually</span>
-                      : a.status !== "submitted" && sampleContact(a, known.email) ? <span className="pill bg-signal-soft text-signal">Update contact details</span>
+                      : a.status !== "submitted" && sampleContact(a, known.email) ? <span className="pill bg-signal-soft text-signal">Replace sample email</span>
                       : <StatusBadge status={a.status} needsDetails={open > 0} />}
                   </Link>
                 </li>
