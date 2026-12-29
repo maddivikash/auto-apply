@@ -57,8 +57,9 @@ export default async function ApplicationPage({ params, searchParams }: { params
   if (markStale(app)) await saveApplication(app);
   if (profile && (await repairMatches(app, profile))) await saveApplication(app);
   // Answers follow the current Profile and Answers pages, not the moment the link was pasted.
-  if (refreshAnswers(app, withProfileFallback(Settings.parse(settings ?? {}), profile), bank)) { requireAnswers(app); await saveApplication(app); }
-  const sample = app.status !== "submitted" && sampleContact(app, settings?.email || profile?.email);
+  const known = withProfileFallback(Settings.parse(settings ?? {}), profile);
+  if (refreshAnswers(app, known, bank)) { requireAnswers(app); await saveApplication(app); }
+  const sample = app.status !== "submitted" && sampleContact(app, known.email);
   const answerCountry = singleJobCountry(app.job?.location);
   const waitingForCode = app.status === "code_required" && !app.verificationCode;
   const busy = IN_PROGRESS.includes(app.status) || (app.status === "code_required" && !!app.verificationCode);
@@ -76,7 +77,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
   return (
     <div className="space-y-8">
       {repeatedFailure(app) && <ApplicationFallback postings={[{id:app.id, url:app.url, title:app.job ? app.job.company + ", " + app.job.title : app.url}]} />}
-      {sample && <Notice tone="signal">This application uses sample contact details. <Link href="/profile" className="underline">Update your profile</Link> and <Link href="/answers" className="underline">saved answers</Link>, then regenerate the resume before applying.</Notice>}
+      {sample && <Notice tone="signal">A sample email is still on file. Save your application email in <Link href="/profile" className="underline">Profile</Link> or <Link href="/answers" className="underline">Answers</Link> to continue.</Notice>}
       <AutoRefresh seconds={busy ? 5 : 15} />
       <div>
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-fg"><ArrowLeft size={14} /> Applications</Link>
@@ -130,7 +131,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           {app.match && app.resume && (app.match.unscored
-            ? <section className="panel-pad"><h2 className="text-[13px] text-muted">Job match</h2><div className="mt-2 text-[44px] font-medium leading-none tracking-[-0.04em]">—</div><p className="mt-3 text-[13px] leading-relaxed text-muted">This posting was taken down before its full text was saved, so the match cannot be calculated. The resume itself is unaffected.</p></section>
+            ? <section className="panel-pad"><h2 className="text-[13px] text-muted">Resume keyword match</h2><div className="mt-2 text-[44px] font-medium leading-none tracking-[-0.04em]">—</div><p className="mt-3 text-[13px] leading-relaxed text-muted">This posting was taken down before its full text was saved, so the match cannot be calculated. The resume itself is unaffected.</p></section>
             : <MatchCard match={app.match} />)}
           {app.jdSummary && (
             <section className="panel-pad">
@@ -225,16 +226,13 @@ export default async function ApplicationPage({ params, searchParams }: { params
 }
 
 function MatchCard({ match }: { match: NonNullable<Application["match"]> }) {
-  const delta = match.tailored - match.profile;
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const strength = match.tailored >= 70 ? ["Strong", "bg-go-soft text-go"] : match.tailored >= 50 ? ["Good", "bg-accent-soft text-accent"] : ["Fair", "bg-signal-soft text-signal"];
   return (
     <section className="panel-pad">
-      <div className="flex items-center justify-between gap-3"><h2 className="text-[13px] text-muted">Job match</h2><span className={`pill ${strength[1]}`}>{strength[0]}</span></div>
+      <div className="flex items-center justify-between gap-3"><h2 className="text-[13px] text-muted">Resume keyword match</h2><span className={`pill ${strength[1]}`}>{strength[0]}</span></div>
       <div className="mt-2 flex flex-wrap items-baseline gap-3 tabular-nums">
         <span className="text-[44px] font-medium leading-none tracking-[-0.04em]">{match.tailored}%</span>
-        <span className="text-[13px] text-muted">was {match.profile}% with your full profile</span>
-        {delta !== 0 && <span className={`pill ${delta > 0 ? "bg-go-soft text-go" : "bg-signal-soft text-signal"}`}>{delta > 0 ? "+" : ""}{delta}</span>}
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-go" style={{ width: `${match.tailored}%` }} /></div>
       <div className="mt-5 grid gap-3 text-[13px] sm:grid-cols-2">

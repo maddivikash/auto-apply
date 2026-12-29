@@ -1,3 +1,4 @@
+import { referralEmailKeys } from "./referral";
 import { randomInt } from "node:crypto";
 /**
  * JSON document store behind the app's state (applications, profile, settings, notifications, runner tokens).
@@ -275,6 +276,9 @@ export async function eraseAccountData(uid: string, verifiedEmails: string[]) {
   if (active.some(a => ["queued","fetching","tailoring","rendering","filling","submit_requested"].includes(a.fields.status || "") &&
       Date.now() - Date.parse(a.updatedAt) < 360000)) return false;
 
+  // Preserve only keyed email markers for abuse prevention, including pre-rollout accounts.
+  if (backend() === "turso" && verifiedEmails.length) await registerSignup(uid, verifiedEmails);
+
   for (const root of ["runner-tokens/", "api-keys/", "runner-links/"]) {
     for (const { path, fields } of await scanDocs(root, ["userId", "code"])) {
       if (fields.userId !== uid) continue;
@@ -357,17 +361,31 @@ export async function referralOwner(code: string): Promise<string | null> {
   return rows.length ? text(rows[0][0]) : null;
 }
 
-/** One durable claim per new account; the primary key makes simultaneous redemption idempotent. */
-export async function grantReferral(referrer: string, referred: string) {
-  if (backend() !== "turso") throw new Error("Referrals require Turso");
-  if (referrer === referred || !/^[\w-]+$/.test(referrer) || !/^[\w-]+$/.test(referred)) return false;
+export const signupMarker = (uid: string) => `users/${uid}/signup-recorded.json`;
+
+/** Claim and notification share one SQLite statement with the first-signup check.
+ * Legacy claims remain authoritative. Only a new claim triggers an email. */
+export async function registerSignup(uid: string, verifiedEmails: string[], inviter?: string) {
+  if (backend() !== "turso" || !/^[\w-]+$/.test(uid)) return false;
+  const identities = referralEmailKeys(verifiedEmails);
+  if (!identities.length) return false;
+  const markers = [...identities, signupMarker(uid)];
+  const claim = "referrals/claims/" + uid;
   const now = new Date().toISOString();
-  const note = { id: "referral-" + referred, userId: referrer, createdAt: now, kind: "info", title: "You earned 10 extra applications", body: "A friend joined using your invite. Your 10 additional applications are ready to use.", read: false };
-  const [rows] = await turso([{ sql: `INSERT OR IGNORE INTO docs(path,body,updated_at) VALUES (?, ?, ?) RETURNING path`, args: [arg("referrals/claims/" + referred), arg(JSON.stringify(referrer)), arg(now)] }]);
-  await turso([{ sql: `INSERT OR IGNORE INTO docs(path,body,updated_at)
-    SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM docs WHERE path=? AND body=?)`,
-    args: [arg(`users/${referrer}/notifications/${note.id}.json`), arg(JSON.stringify(note)), arg(now), arg("referrals/claims/" + referred), arg(JSON.stringify(referrer))] }]);
-  return rows.length > 0;
+  const entries = markers.map(path => ({ path, body: "true", marker: 1 }));
+  if (inviter && inviter !== uid && /^[\w-]+$/.test(inviter)) {
+    const note = { id: "referral-" + uid, userId: inviter, createdAt: now, kind: "info", title: "You earned 10 extra applications", body: "A friend joined using your invite. Your 10 additional applications are ready to use.", read: false };
+    entries.push({ path: claim, body: JSON.stringify(inviter), marker: 0 },
+      { path: `users/${inviter}/notifications/${note.id}.json`, body: JSON.stringify(note), marker: 0 });
+  }
+  const [rows] = await turso([{ sql: `WITH eligible AS MATERIALIZED (
+      SELECT NOT EXISTS (SELECT 1 FROM docs WHERE path IN (SELECT value FROM json_each(?))) AS fresh
+    )
+    INSERT OR IGNORE INTO docs(path,body,updated_at)
+    SELECT json_extract(value,'$.path'), json_extract(value,'$.body'), ?
+    FROM json_each(?), eligible WHERE json_extract(value,'$.marker')=1 OR eligible.fresh
+    RETURNING path`, args: [arg(JSON.stringify([...markers, claim])), arg(now), arg(JSON.stringify(entries))] }]);
+  return rows.some(row => text(row[0]) === claim);
 }
 
 export async function applicationBalance(uid: string) {

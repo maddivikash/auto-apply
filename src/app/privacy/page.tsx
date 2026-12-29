@@ -5,7 +5,7 @@ export const dynamic = "force-static";
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="17 December 2026">
+    <LegalPage title="Privacy policy" updated="29 December 2026">
       <p>Lazy Apply prepares job applications for you, including a resume tailored from your own profile and the answers to an application form&apos;s questions. This page explains what the service stores, why, and how to remove it.</p>
 
       <h2>What we collect</h2>
@@ -35,6 +35,8 @@ export default function Privacy() {
 
       <h2>Retention and deletion</h2>
       <p>Data stays until you delete it. You can delete any application from the app or through a connected agent, which removes its resume and answers. To delete your account and stored application data, choose Delete account in Profile. This cannot recall applications already sent to employers or erase local copies. You can also email <a href="mailto:hello@lazyapply.online">hello@lazyapply.online</a> from your account address; it is done within 7 days.</p>
+
+      <p>To prevent repeat referral rewards, we keep a keyed fingerprint of verified email addresses after account deletion. The fingerprint lets us recognize a returning address without storing the address itself in the referral check.</p>
 
       <h2>Your rights</h2>
       <p>You can view and export everything the service holds about you from the Profile, Answers and application pages, or through the API. You can correct it at any time. If you are in the EU, UK or another region with data-protection rights, the same email address handles access, correction, deletion and objection requests.</p>

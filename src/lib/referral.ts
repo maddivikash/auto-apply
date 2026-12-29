@@ -29,3 +29,25 @@ export function parseReferralCookie(cookie: string, now = Date.now()) {
 export function eligibleReferral(referrer: string, visited: number, user: { id: string; createdAt: number; verified: boolean }) {
   return user.id !== referrer && user.verified && user.createdAt >= visited - 5000;
 }
+
+/** Keep the registration check independent of a disposable account ID. */
+export function referralEmailKeys(addresses: string[]) {
+  const key = process.env.REFERRAL_IDENTITY_SECRET || process.env.APP_SECRET || secret();
+  if (!key) throw new Error("Missing referral identity key");
+  const result = new Set<string>();
+  for (const address of addresses) {
+    const value = address.trim().toLowerCase();
+    const at = value.lastIndexOf("@");
+    if (at < 1 || at === value.length - 1) continue;
+    let local = value.slice(0, at);
+    let domain = value.slice(at + 1);
+    // Gmail delivers these forms to the same inbox. Other domains can treat dots as distinct.
+    if (domain === "gmail.com" || domain === "googlemail.com") {
+      domain = "gmail.com";
+      local = local.split("+")[0].replaceAll(".", "");
+    }
+    if (local) result.add("referrals/seen/" + createHmac("sha256", key)
+      .update("signup:v1:" + local + "@" + domain).digest("hex"));
+  }
+  return [...result];
+}

@@ -28,6 +28,8 @@ export async function GET(req: Request) {
   }
   for (const app of work) {
     if (app.status !== "ready" && sampleContact(app, merged.email)) {
+      // Only preserve Auto apply when the stored approval explicitly authorized it.
+      app.autoAfterAnswers = app.status === "approved" && !!app.approvedAt && app.autoSubmitApproval === app.approvedAt;
       app.status = "ready";
       delete app.approvedAt;
       delete app.autoSubmitApproval;

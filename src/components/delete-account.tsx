@@ -19,12 +19,12 @@ export function DeleteAccount({ uid }: { uid: string }) {
   }
   return <section id="account" className="panel-pad">
     <h2 className="font-semibold">Delete account</h2>
-    <p className="my-3 text-sm text-muted">Permanently remove your sign-in and all your Lazy Apply data.</p>
+    <p className="my-3 text-sm text-muted">Permanently remove your sign-in, profile and applications.</p>
     <button className="btn-ghost text-danger" onClick={() => ref.current?.showModal()}>Delete account</button>
     <dialog className="m-auto w-[92%] max-w-md rounded-2xl bg-white p-6 backdrop:bg-black/40" ref={ref}
       aria-labelledby="delete-heading" onCancel={e => { if (busy) e.preventDefault(); }}>
       <h2 id="delete-heading" className="text-lg font-semibold">Permanently delete your account?</h2>
-      <p className="my-4 text-sm leading-6">This deletes your sign-in, profile, resumes, saved answers, applications, screenshots, notifications and connected access keys. It cannot be undone. Applications sent to employers and files on your computer remain.</p>
+      <p className="my-4 text-sm leading-6">This deletes your sign-in, profile, resumes, saved answers, applications, screenshots, notifications and connected access keys. It cannot be undone. Applications sent to employers and files on your computer remain. We retain a protected fingerprint of your verified email to prevent repeat referral rewards.</p>
       {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button className="btn-ghost" disabled={busy} onClick={() => ref.current?.close()}>Cancel</button>
