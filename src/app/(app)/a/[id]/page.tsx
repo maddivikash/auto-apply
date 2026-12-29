@@ -184,9 +184,9 @@ export default async function ApplicationPage({ params, searchParams }: { params
             <section className="panel">
               <div className="panel-head"><h2 className="text-[15px] font-semibold">Submission</h2></div>
               <ol className="divide-rows">
-                <Step n={1} title="Approve" state={step === 1 ? "current" : step > 1 ? "done" : "later"} body="Choose filling only to review the form first. Fill and submit sends this application automatically if checks pass.">
-                  {app.status === "ready" && <div className="mt-3 flex flex-wrap items-center gap-3">{!blocked && <ActionButton action={approveAction} id={app.id} pending="Approving" className="btn-ghost">Fill only</ActionButton>}
-                    {!requiredOpen.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go">Fill and submit</ActionButton>}
+                <Step n={1} title="Approve" state={step === 1 ? "current" : step > 1 ? "done" : "later"} body="Fill and submit sends this application when all checks pass. Choose Fill only to review the form first.">
+                  {app.status === "ready" && <div className="mt-3 flex flex-wrap items-center gap-3">{!requiredOpen.length && app.resumePdfUrl && <ActionButton action={fillAndSubmitAction} id={app.id} pending="Approving" className="btn-go">Fill and submit</ActionButton>}
+                    {!blocked && <ActionButton action={approveAction} id={app.id} pending="Approving" className="btn-ghost">Fill only</ActionButton>}
                     {blocked && <span className="text-[12.5px] text-signal">Answer the required questions first.</span>}</div>}
                 </Step>
                 <Step n={2} title="The runner fills the form" state={step === 2 ? "current" : step > 2 ? "done" : "later"} body="It types every answer, attaches the PDF and leaves a screenshot.">
