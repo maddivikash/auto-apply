@@ -1,7 +1,7 @@
-import { currentUser, clerkClient } from "@clerk/nextjs/server";
+import { clerkClient } from "@clerk/nextjs/server";
 import { emailReferralReward } from "@/lib/email";
-import { eligibleReferral, parseReferralCookie } from "@/lib/referral";
-import { grantReferral } from "@/lib/docs";
+import { eligibleReferral, parseReferralCookie, referralEmailKeys } from "@/lib/referral";
+import { registerSignup, signupMarker, backend } from "@/lib/docs";
 import { cookies } from "next/headers";
 import { SubmissionMode } from "@/components/submission-mode";
 import { applicationBalance } from "@/lib/docs";
@@ -36,21 +36,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const uid = await userId();
   if (!uid) redirect("/sign-in");
   const referral = parseReferralCookie((await cookies()).get("lazyapply_referral")?.value || "");
-  if (referral && referral.referrer !== uid) {
+  // Remember ordinary signups too. Returning with a fresh Clerk ID is not a new referral.
+  const identityClient = backend() === "turso" ? await clerkClient() : null;
+  if (identityClient) after(async () => {
     try {
-      const user = await currentUser();
-      if (user && eligibleReferral(referral.referrer, referral.visited, { id: uid, createdAt: user.createdAt, verified: user.emailAddresses.some(e => e.verification?.status === "verified") })) {
-        const granted = await grantReferral(referral.referrer, uid);
-        if (granted) after(async () => {
-          try {
-            const owner = await (await clerkClient()).users.getUser(referral.referrer);
-            const email = owner.emailAddresses.find(e => e.id === owner.primaryEmailAddressId && e.verification?.status === "verified")?.emailAddress;
-            if (email) await emailReferralReward(email, uid);
-          } catch (error) { console.error("Referral reward email failed", error); }
-        });
+      if (await getDoc(signupMarker(uid))) return;
+      const user = await identityClient.users.getUser(uid);
+      if (!user || user.id !== uid) return;
+      const verified = user.emailAddresses.filter(e => e.verification?.status === "verified");
+      if (!verified.some(e => e.id === user.primaryEmailAddressId)) return;
+      const emails = verified.map(e => e.emailAddress);
+      if (!referral || !eligibleReferral(referral.referrer, referral.visited, { id: uid, createdAt: user.createdAt, verified: true })) {
+        await registerSignup(uid, emails);
+        return;
       }
-    } catch (e) { console.error("referral verification failed", e); }
-  }
+      const owner = await identityClient.users.getUser(referral.referrer);
+      const addresses = owner.emailAddresses.filter(e => e.verification?.status === "verified");
+      const email = addresses.find(e => e.id === owner.primaryEmailAddressId)?.emailAddress;
+      const ownKeys = new Set(referralEmailKeys(addresses.map(e => e.emailAddress)));
+      const self = referralEmailKeys(emails).some(k => ownKeys.has(k));
+      const granted = await registerSignup(uid, emails, self ? undefined : owner.id);
+      if (granted && email) await emailReferralReward(email, uid);
+    } catch (error) { console.error("Referral registration failed", error); }
+  });
   // Removes the old sample number from the account if it is still there; runs after the response, once.
   after(() => scrubSamplePhone(uid).catch((e) => console.error("phone scrub failed", e)));
   const preview = process.env.NODE_ENV !== "production" && !!process.env.DEV_FAKE_USER;
