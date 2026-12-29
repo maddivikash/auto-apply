@@ -15,7 +15,8 @@ import { draftAnswers } from "@/lib/apply/draft";
 import { fetchJob } from "@/lib/jobs/fetch";
 import { companyFromUrl, addUserCompany } from "@/lib/jobs/boards";
 import { seedAnswersFromProfile } from "@/lib/profile/seed";
-import { withProfileFallback } from "@/lib/apply/answers";
+import { rerenderOpenResumes } from "@/lib/scrub-sample-phone";
+import { realEmail, sampleEmail, withProfileFallback } from "@/lib/apply/answers";
 import { answerGaps, profileGaps } from "@/lib/onboarding";
 import { LABEL } from "@/components/status";
 import { learnAnswers, refreshOpenWithBank } from "@/lib/apply/learn";
@@ -138,7 +139,7 @@ export async function requestSubmitAction(id: string): Promise<ActionResult> {
     if (await automationPaused(userId)) return { ok: false, error: "Automation paused. Get Pro to continue." };
     const app = await getApplication(userId, id);
     if (!app) return { ok: false, error: "This application no longer exists." };
-    if (sampleContact(app)) return { ok:false, error:"Replace the sample contact details and regenerate the application." };
+    if (sampleContact(app)) return { ok:false, error:"Save a real application email in Profile or Answers to continue." };
     if (app.status !== "filled") return { ok: false, error: "The runner has to fill the form before you can submit." };
     const open = requiredOpenQuestions(app);
     if (open.length) return { ok: false, error: `Answer ${open.length === 1 ? "this first" : `these ${open.length} first`}: ${open.map((q) => q.label).join("; ").slice(0, 200)}. The site will not accept the form without them.` };
@@ -303,8 +304,9 @@ export async function saveProfileAction(formData: FormData) {
   const raw = String(formData.get("profile") || "");
   let parsed;
   try { parsed = Profile.parse(JSON.parse(raw)); } catch (e) { redirect(`/profile?error=${encodeURIComponent((e as Error).message.slice(0, 200))}`); }
+  const previous = await getProfile(userId);
   await saveProfile(userId, parsed);
-  await seedAnswersFromProfile(userId, parsed, await userEmail());
+  await seedAnswersFromProfile(userId, parsed, await userEmail(), previous);
   revalidatePath("/", "layout");
   // A complete profile moves on to the answers; an incomplete one stays and says what is missing.
   const gaps = profileGaps(parsed);
@@ -317,9 +319,15 @@ export async function saveSettingsAction(formData: FormData) {
   const next: Record<string, string> = {};
   for (const key of Object.keys(Settings.shape)) { const v = formData.get(key); if (typeof v === "string") next[key] = v.trim(); }
   const saved = Settings.parse({ ...current, ...next });
-  await saveSettings(userId, saved);
-  const profile = await getProfile(userId);
+  let profile = await getProfile(userId);
+  if (profile && realEmail(saved.email) && (sampleEmail(profile.email) || sampleEmail(current.email) || !profile.email)) {
+    const name = [saved.firstName, saved.lastName].filter(Boolean).join(" ");
+    profile = { ...profile, email: saved.email, name: name || profile.name, phone: saved.phone || profile.phone };
+    await rerenderOpenResumes(userId, await listApplications(userId), profile, saved.resumeTemplate);
+    await saveProfile(userId, profile);
+  }
   const known = withProfileFallback(saved, profile, await userEmail());
+  await saveSettings(userId, { ...saved, email: known.email });
   await refreshOpenApplications(userId, known);
   revalidatePath("/", "layout");
   // With the essentials answered there is nothing left to set up: go find roles.
