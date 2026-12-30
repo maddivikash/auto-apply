@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useLayoutEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Download, FileUp, ListChecks, Plus, Trash2 } from "lucide-react";
 import { TEMPLATES, type TemplateId } from "@/lib/resume/templates";
 import { type Manual, manualHtml } from "@/lib/resume/manual";
+import { bindPreview, type Target } from "@/lib/resume/preview-targets";
 import { ResumeFrame } from "./resume-frame";
 
 const groups={
@@ -19,8 +20,8 @@ type Group=keyof typeof groups;
 type Tab=keyof typeof tabs;
 type Row=Record<string,string>;
 
-function field(key:string,label:string,value:string,change:(s:string)=>void,multi=false){
-  return <label key={key} className={`block text-[13px] text-muted ${multi||key==="items"?"col-span-full":""}`}>{label}
+function field(key:string,label:string,value:string,change:(s:string)=>void,multi=false,row?:number){
+  return <label key={key} data-field={key} data-row={row} className={`block text-[13px] text-muted ${multi||key==="items"?"col-span-full":""}`}>{label}
     {multi?<textarea className="field mt-1.5 text-fg" rows={Math.max(4,Math.min(12,value.split("\n").length+1))}
       placeholder="One item per line" value={value} onChange={e=>change(e.target.value)} />:
       <input className="field mt-1.5 text-fg" value={value} onChange={e=>change(e.target.value)} />}
@@ -43,6 +44,35 @@ export function ManualEditor({base,initial,hasProfile,save,download,upload,detai
   const [view,preview]=useState(false);
   const deferred=useDeferredValue(draft);
   const html=useMemo(()=>manualHtml(deferred),[deferred]);
+  const editor=useRef<HTMLFieldSetElement>(null);
+  const [target,focusTarget]=useState<Target|null>(null);
+  function jump(next:Target) {
+    if(busy || deferred!==draft)return;
+    select(next.tab);
+    preview(false);
+    focusTarget({...next});
+  }
+  useLayoutEffect(()=>{
+    if(!target)return;
+    const row=target.row===undefined?"":`[data-row="${target.row}"]`;
+    const control=editor.current?.querySelector(`[data-field="${target.field}"]${row}`)?.querySelector("input,textarea");
+    if(!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement))return;
+    control.focus({preventScroll:true});
+    if(target.line!==undefined && control instanceof HTMLTextAreaElement){
+      const lines=control.value.split("\n");
+      if(lines[target.line]===undefined)return;
+      const start=lines.slice(0,target.line).reduce((sum,line)=>sum+line.length+1,0);
+      control.setSelectionRange(start,start+lines[target.line].length);
+      // Measure wrapped text before the selection, including empty lines.
+      const mirror=control.cloneNode(false) as HTMLTextAreaElement;
+      mirror.style.cssText=`position:absolute;visibility:hidden;height:0;min-height:0;width:${control.clientWidth}px;overflow:hidden;pointer-events:none`;
+      mirror.value=control.value.slice(0,start)+"x";
+      control.after(mirror);
+      control.scrollTop=mirror.scrollHeight-control.clientHeight/2;
+      mirror.remove();
+    }else control.setSelectionRange(0,0);
+    control.scrollIntoView({block:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  },[target]);
   const dirty=JSON.stringify(draft)!==JSON.stringify(saved??base);
   useEffect(()=>{
     if(!dirty)return;
@@ -85,7 +115,7 @@ export function ManualEditor({base,initial,hasProfile,save,download,upload,detai
           }}><Trash2 size={15}/></button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">{Object.entries(groups[group]).map(([key,label])=>
-          field(key,label,row[key],v=>update(rows.map((r,j)=>j===i?{...r,[key]:v}:r)),key==="details"))}</div>
+          field(key,label,row[key],v=>update(rows.map((r,j)=>j===i?{...r,[key]:v}:r)),key==="details",i))}</div>
       </div>)}
       <button className="btn-ghost" onClick={()=>update([...rows,Object.fromEntries(Object.keys(groups[group]).map(k=>[k,""]))])}><Plus size={15}/> Add {labels[group]}</button>
     </>;
@@ -129,7 +159,7 @@ export function ManualEditor({base,initial,hasProfile,save,download,upload,detai
     <section id="import" aria-label="Import resume" hidden={tool!=="upload"} className="panel p-4">{upload}</section>
     {hasProfile&&<section id="application-details" aria-label="Application details" hidden={tool!=="details"} className="panel p-4">{details}</section>}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
-      <fieldset disabled={!!busy} className={`panel-pad min-w-0 space-y-5 ${view?"hidden lg:block":""}`}>
+      <fieldset ref={editor} disabled={!!busy} className={`panel-pad min-w-0 space-y-5 ${view?"hidden lg:block":""}`}>
         <nav className="flex flex-wrap gap-1" aria-label="Resume sections">
           {(Object.keys(tabs) as Tab[]).map(k=><button key={k} aria-pressed={tab===k} onClick={()=>select(k)}
             className={`rounded-lg px-3 py-2 text-sm ${tab===k?"bg-accent-soft text-accent":"text-muted hover:bg-surface-2"}`}>{tabs[k]}</button>)}
@@ -147,8 +177,8 @@ export function ManualEditor({base,initial,hasProfile,save,download,upload,detai
         </div>
       </fieldset>
       <div className={`min-w-0 space-y-2 lg:sticky lg:top-5 ${view?"":"hidden lg:block"}`}>
-        <div className="flex justify-between text-xs text-muted"><span>Live preview</span><span>{height>1?"Scroll to see more · PDF keeps all content":"Letter size"}</span></div>
-        <ResumeFrame html={html} title="My resume" className="rounded-lg border border-line shadow-sm" interactive onMeasure={measure}/>
+        <div className="flex justify-between text-xs text-muted"><span className="font-medium text-accent">Click any detail to edit</span><span>{height>1?"Scroll to see more · PDF keeps all content":"Letter size"}</span></div>
+        <ResumeFrame html={html} title="My resume" className="rounded-lg border border-line shadow-sm" interactive onReady={doc=>bindPreview(doc,deferred,jump)} onMeasure={measure}/>
       </div>
     </div>
   </div>;
