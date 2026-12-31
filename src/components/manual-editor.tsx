@@ -62,15 +62,21 @@ export function ManualEditor({base,initial,hasProfile,save,download,upload,detai
       const lines=control.value.split("\n");
       if(lines[target.line]===undefined)return;
       const start=lines.slice(0,target.line).reduce((sum,line)=>sum+line.length+1,0);
-      control.setSelectionRange(start,start+lines[target.line].length);
-      // Measure wrapped text before the selection, including empty lines.
+      const end=start+lines[target.line].length;
+      control.setSelectionRange(end,end);
+      // Measure wrapped text up to the caret, including empty lines.
       const mirror=control.cloneNode(false) as HTMLTextAreaElement;
       mirror.style.cssText=`position:absolute;visibility:hidden;height:0;min-height:0;width:${control.clientWidth}px;overflow:hidden;pointer-events:none`;
-      mirror.value=control.value.slice(0,start)+"x";
+      mirror.value=control.value.slice(0,end);
       control.after(mirror);
       control.scrollTop=mirror.scrollHeight-control.clientHeight/2;
       mirror.remove();
-    }else control.setSelectionRange(0,0);
+    }else{
+      const end=control.value.length;
+      control.setSelectionRange(end,end);
+      if(control instanceof HTMLTextAreaElement)control.scrollTop=control.scrollHeight;
+      else control.scrollLeft=control.scrollWidth;
+    }
     control.scrollIntoView({block:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   },[target]);
   const dirty=JSON.stringify(draft)!==JSON.stringify(saved??base);
