@@ -31,11 +31,12 @@ try{
   const frame=p.frameLocator("iframe");
   const check=async (selector,key,row="",line="")=>{
     await frame.locator(selector).last().click();
-    const focus=await p.evaluate(()=>{
+    const focus=await p.evaluate(line=>{
       const el=document.activeElement;
-      return [el.parentElement.dataset.field,el.parentElement.dataset.row||"",el.value?.slice(el.selectionStart,el.selectionEnd)];
-    });
-    assert.deepEqual(focus,[key,row,line],selector);
+      const end=line ? el.value.lastIndexOf(line)+line.length : el.value.length;
+      return [el.parentElement.dataset.field,el.parentElement.dataset.row||"",el.selectionStart===end,el.selectionEnd===end];
+    },line);
+    assert.deepEqual(focus,[key,row,true,true],selector);
   };
   for(const id of await p.locator("select option").evaluateAll(opts=>opts.map(o=>o.value))){
     await p.locator("select").selectOption(id);
@@ -46,8 +47,10 @@ try{
     await check('[data-edit="place"]',"place","0");
     await check('[data-edit="company"]',"company","2");
     await check('[data-edit="end"]',"end","2");
+    await frame.locator("li b").first().click();
+    assert.deepEqual(await p.evaluate(()=>[document.activeElement.selectionStart,document.activeElement.selectionEnd]),[19,19]);
     await check("li b","details","2","**Repeated**");
-    assert.equal(await p.evaluate(()=>document.activeElement.selectionStart),20);
+    assert.equal(await p.evaluate(()=>document.activeElement.selectionStart),32);
     await check('[data-edit="stack"]',"stack","0");
     await check(".cols li","coursework","","B");
     await check(".skill span:last-child","items","0");
